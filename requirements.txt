@@ -1,0 +1,9 @@
+transformers
+peft
+datasets
+evaluate
+huggingface_hub
+trl
+omegaconf
+wandb
+einops
