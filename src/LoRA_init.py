@@ -104,25 +104,29 @@ def init_LoRA(init_args, model) -> dict[str, int]:
         :return: Hashsums for all LoRA layers
     '''
 
-    strategy = init_args['init_strategy']
-    if strategy == 'kaiming_A':
-        _init_kaiming(init_args, model, factor='A')
-    elif strategy == 'kaiming_B':
-        _init_kaiming(init_args, model, factor='B')
-    elif strategy == 'orthogonal_A':
-        _init_st(init_args, model, factor='A')
-    elif strategy == 'orthogonal_B':
-        _init_st(init_args, model, factor='B')
-    elif strategy == 'orthogonal_both':
-        _init_st(init_args, model, factor='both')
-    else:
-        raise ValueError(f'Incorrect {strategy=}')
+    if 'init_strategy' in init_args:
+        strategy = init_args['init_strategy']
+        print(f"Initializing LoRA with {strategy}")
+        if strategy == 'kaiming_A':
+            _init_kaiming(init_args, model, factor='A')
+        elif strategy == 'kaiming_B':
+            _init_kaiming(init_args, model, factor='B')
+        elif strategy == 'orthogonal_A':
+            _init_st(init_args, model, factor='A')
+        elif strategy == 'orthogonal_B':
+            _init_st(init_args, model, factor='B')
+        elif strategy == 'orthogonal_both':
+            _init_st(init_args, model, factor='both')
+        else:
+            raise ValueError(f'Incorrect {strategy=}')
     
-    freeze = init_args.get('freeze', None)
-    if freeze == 'A':
-        _freeze_A(freeze, model)
-    elif freeze == 'B':
-        _freeze_B(freeze, model)
+    if 'freeze' in init_args:
+        freeze = init_args['freeze']
+        print(f"Freezing the factor {freeze}")
+        if freeze == 'A':
+            _freeze_A(freeze, model)
+        elif freeze == 'B':
+            _freeze_B(freeze, model)
 
     hashsums = _get_LoRA_hashsums(init_args, model)
     return hashsums
