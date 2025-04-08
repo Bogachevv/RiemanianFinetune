@@ -31,7 +31,10 @@ def _init_kaiming(init_args, model, factor: Literal['A', 'B']):
         raise ValueError(f'Incorrect {factor=}')
     
     seed = init_args.get('init_seed', 42)
-    g = torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        g = torch.cuda.manual_seed_all(seed)
+    else:
+        g = torch.manual_seed(seed)
 
     for layer_name, layer in model.named_modules():
         if kaiming_pattern.findall(layer_name):
@@ -56,7 +59,10 @@ def _init_st(init_args, model, factor: Literal['A', 'B', 'both']):
         raise ValueError(f'Incorrect {factor=}')
     
     seed = init_args.get('init_seed', 42)
-    g = torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        g = torch.cuda.manual_seed_all(seed)
+    else:
+        g = torch.manual_seed(seed)
 
     for layer_name, layer in model.named_modules():
         if st_pattern.findall(layer_name):
