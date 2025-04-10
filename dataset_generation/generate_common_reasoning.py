@@ -321,21 +321,32 @@ def _generate_dataset(config, tokenizer) -> DatasetDict:
     dataset_ls = _load_datasets(config=config)
     dataset_ls = _process_datasets(config=config, dataset_ls=dataset_ls, tokenizer=tokenizer)
 
-    train_dataset = datasets.concatenate_datasets([
-        dataset['train'].select_columns(['task', 'text', 'text_wa_answer', 'correct_answer'])
-        for dataset in dataset_ls
-    ])
-
     test_dataset = datasets.concatenate_datasets([
         dataset['validation'].select_columns(['task', 'text', 'text_wa_answer', 'correct_answer'])
         for dataset in dataset_ls
     ])
 
-    dataset = train_dataset.train_test_split(test_size=0.1, stratify_by_column='correct_answer', shuffle=True, seed=42)
+    train_datasets = [
+        (
+            dataset['train'].
+            select_columns(['task', 'text', 'text_wa_answer', 'correct_answer']).
+            train_test_split(test_size=0.1, shuffle=True, seed=42)
+        )
+        for dataset in dataset_ls
+    ]
+
+    train_dataset = datasets.concatenate_datasets([
+        dataset['train']
+        for dataset in train_datasets
+    ])
+    validation_dataset = datasets.concatenate_datasets([
+        dataset['test']
+        for dataset in train_datasets
+    ])
 
     return DatasetDict({
-        'train': dataset['train'],
-        'validation': dataset['test'],
+        'train': train_dataset,
+        'validation': validation_dataset,
         'test': test_dataset,
     })
 
