@@ -5,6 +5,7 @@ import finetune
 
 from omegaconf import OmegaConf
 from enum import Enum
+import numexpr
 
 class Task(Enum):
     INFERENCE = 1,
@@ -71,6 +72,7 @@ def run_tasks(config):
 
 
 def run(cfg_path: str):
+    OmegaConf.register_new_resolver('eval', lambda expr: numexpr.evaluate(expr).item(), replace=True)
     config = OmegaConf.load(cfg_path)
 
     run_tasks(config)
