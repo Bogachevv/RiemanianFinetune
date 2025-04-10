@@ -8,7 +8,7 @@ from transformers import pipeline
 from transformers.modeling_utils import load_sharded_checkpoint
 from peft import get_peft_model, PeftConfig, LoraConfig, PeftModel, TaskType
 
-from LoRA_init import hash_tensor, drop_init_args, init_LoRA
+from LoRA_init import hash_tensor, drop_init_args, init_LoRA, save_initialization
 
 from omegaconf import OmegaConf
 import re
@@ -86,6 +86,7 @@ def _get_peft_new(config, model):
     for layer_name, layer_hash in LoRA_hash.items():
         print(f"\t{layer_name}: {layer_hash}")
 
+    save_initialization(init_args, model)
     model_adapter.print_trainable_parameters()
 
     return model_adapter

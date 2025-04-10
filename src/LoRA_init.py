@@ -132,11 +132,20 @@ def init_LoRA(init_args, model) -> dict[str, int]:
     return hashsums
 
 
+def save_initialization(init_args, model: PeftModel) -> None:
+    if 'save_initialization_pth' not in init_args:
+        return
+    
+    path = init_args['save_initialization_pth']
+    print(f"Storing initializaion in {path}")
+    model.save_pretrained(path)
+
+
 def drop_init_args(adapter_config) -> tuple[dict, dict]:
     '''
         :return tuple[dict, dict]: init_args, adapter_config
     '''
-    args_to_drop = ('init_strategy', 'freeze', 'init_seed')
+    args_to_drop = ('init_strategy', 'freeze', 'init_seed', 'save_initialization_pth')
     init_args = {}
 
     for arg in args_to_drop:
