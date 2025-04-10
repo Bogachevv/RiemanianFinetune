@@ -7,6 +7,7 @@ from transformers import AutoTokenizer, AutoModelForCausalLM
 from transformers import pipeline
 from transformers.modeling_utils import load_sharded_checkpoint
 from peft import get_peft_model, PeftConfig, LoraConfig, PeftModel, TaskType
+from peft.tuners.tuners_utils import check_target_module_exists
 
 from omegaconf import OmegaConf
 import re
@@ -86,6 +87,26 @@ def _freeze_B(init_args, model):
 
 
 @torch.no_grad()
+def _split_layer_to_zero(lora_layer: nn.Module, adapter_name: str = 'default'):
+    W_0 = lora_layer.base_layer.weight
+    lora_A = lora_layer.lora_A[adapter_name].weight
+    lora_B = lora_layer.lora_B[adapter_name].weight
+
+    scaling = lora_layer.scaling[adapter_name]
+    dW = scaling * (lora_B @ lora_A)
+    new_W = W_0 - dW
+    W_0.copy_(new_W)
+
+
+@torch.no_grad()
+def _split_to_zero(model: nn.Module, lora_config):
+    for module_name, module in model.named_modules():
+        if not check_target_module_exists(lora_config, module_name): continue
+
+        _split_layer_to_zero(module)
+
+
+@torch.no_grad()
 def _get_LoRA_hashsums(init_args, model) -> dict[str, int]:
     name_pattern = re.compile(r'.lora_[AB]$')
     hashsums = {}
@@ -97,7 +118,7 @@ def _get_LoRA_hashsums(init_args, model) -> dict[str, int]:
     return hashsums
 
 
-def init_LoRA(init_args, model) -> dict[str, int]:
+def init_LoRA(adapter_config, init_args, model) -> dict[str, int]:
     '''
         Init LoRA weights
 
@@ -129,6 +150,10 @@ def init_LoRA(init_args, model) -> dict[str, int]:
             _freeze_B(freeze, model)
 
     hashsums = _get_LoRA_hashsums(init_args, model)
+
+    if init_args.get('split2zero', False):
+        _split_to_zero(model, adapter_config)
+
     return hashsums
 
 
@@ -145,7 +170,7 @@ def drop_init_args(adapter_config) -> tuple[dict, dict]:
     '''
         :return tuple[dict, dict]: init_args, adapter_config
     '''
-    args_to_drop = ('init_strategy', 'freeze', 'init_seed', 'save_initialization_pth')
+    args_to_drop = ('init_strategy', 'freeze', 'init_seed', 'save_initialization_pth', 'split2zero')
     init_args = {}
 
     for arg in args_to_drop:
