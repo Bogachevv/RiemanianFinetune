@@ -4,6 +4,7 @@ import torch.nn.functional as F
 
 import transformers
 from trl import SFTConfig, SFTTrainer, DataCollatorForCompletionOnlyLM
+from loggers import LoRAWandbLogger
 
 import wandb
 from omegaconf import OmegaConf
@@ -68,5 +69,9 @@ def get_trainer(config, model, tokenizer, train_dataset, val_dataset):
         # optimizer_cls_and_kwargs=optimizer_cls_and_kwargs,
         data_collator=collator,
     )
+
+    if config.get('detailed_lora_logs', False):
+        lora_callback = LoRAWandbLogger(model, config)
+        trainer.add_callback(lora_callback)
 
     return trainer
