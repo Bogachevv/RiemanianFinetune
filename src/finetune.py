@@ -8,20 +8,88 @@ from loggers import LoRAWandbLogger
 
 import wandb
 from omegaconf import OmegaConf
+import re
+from typing import Union, Optional
 
 
-def _get_optimizer_by_name(name: str):
-    mapping = {
-        'adam': torch.optim.Adamw,
-        'rmsprop': torch.optim.RMSprop,
-        'sgd': torch.optim.SGD,
+def get_LoRA_plus(optimizer_config, model) -> tuple[torch.optim.Optimizer, dict]:
+    """
+    :return: optimizer_cls_and_kwargs for Trainer
+    """
+
+    lora_A_lr = optimizer_config['lr']
+    lora_B_lr = lora_A_lr * optimizer_config['B_lr_scale']
+    
+    filter_re = re.compile(f'lora_A')
+    lora_A_params = {
+        "params": [
+            param for name, param in model.named_parameters() if (param.requires_grad and filter_re.findall(name))
+        ],
+        "lr": lora_A_lr,
     }
 
-    name = name.lower()
-    if name in mapping:
-        return mapping[name]
+    filter_re = re.compile(f'lora_B')
+    lora_B_params = {
+        "params": [
+            param for name, param in model.named_parameters() if (param.requires_grad and filter_re.findall(name))
+        ],
+        "lr": lora_B_lr,
+    }
+
+    param_groups = [lora_A_params, lora_B_params]
+
+    optimizer = torch.optim.AdamW
+    optim_kwargs = {'params': param_groups}
+    return optimizer, optim_kwargs
+
+
+def get_LoRA_RITE(optimizer_config, model) -> tuple[torch.optim.Optimizer, dict]:
+    """
+    :return: optimizer_cls_and_kwargs for Trainer
+    """
+
+    pass
+
+
+def get_Riemanian_LoRA(optimizer_config, model) -> tuple[torch.optim.Optimizer, dict]:
+    """
+    :return: optimizer_cls_and_kwargs for Trainer
+    """
+
+    pass
+
+
+def get_optimizer_cls_and_kwargs(config, model) -> Optional[tuple[torch.optim.Optimizer, dict]]:
+    name2optim = {
+        'LoRA_plus': get_LoRA_plus,
+        'LoRA_RITE': get_LoRA_RITE,
+        'LoRA_Riemanian': get_Riemanian_LoRA,
+    }
+
+    optimizer_config = config.get('optimizer_config', None)
+    if optimizer_config is None:
+        return None
     
-    raise ValueError(f'Incorrect optimizer name {name}, supported: {mapping.keys()}')
+    optim_name = optimizer_config['optim']
+    
+    if optim_name not in name2optim:
+        raise ValueError(f"Unknown optimizer name: {optim_name}. Supported: {name2optim.keys()}")
+    configurator = name2optim[optim_name]
+
+    optim_kwargs = dict(optimizer_config)
+    del optim_kwargs['optim'] # remove optimizer name from kwargs
+
+    optim_cls, optim_kwargs = configurator(optimizer_config, model)
+
+    print(
+        f"Running with custom optimizer: {optim_cls}\nWith kwargs:\n\t", 
+        '\n\t'.join(
+            lambda itm: f"{itm[0]}: {itm[1]}",
+            optim_kwargs.items()
+        )
+    )
+
+    return optim_cls, optim_kwargs
 
 
 def get_trainer(config, model, tokenizer, train_dataset, val_dataset):
@@ -29,25 +97,8 @@ def get_trainer(config, model, tokenizer, train_dataset, val_dataset):
         **OmegaConf.to_object(config.trainer_config),
     )
 
-    optimizer_cls_and_kwargs = None
-    optimizer_config = config.get('optimizer_config', None)
-    if optimizer_config is not None:
-        optim_name = optimizer_config['optim']
-        optim_cls = _get_optimizer_by_name(optim_name)
-
-        optim_kwargs = dict(optimizer_config)
-        del optim_kwargs['optim'] # remove optimizer name from kwargs
-
-        optimizer_cls_and_kwargs = optim_cls, optim_kwargs
-
-        print(
-            f"Running with custom optimizer: {optim_cls}\nWith kwargs:\n\t", 
-            '\n\t'.join(
-                lambda itm: f"{itm[0]}: {itm[1]}",
-                optim_kwargs.items()
-            )
-        )
-
+    optimizer_cls_and_kwargs = get_optimizer_cls_and_kwargs(config, model)
+    
     if config.get('val_ds_size', None):
         if config.get('val_ds_seed', None) is not None:
             val_dataset = val_dataset.shuffle(config.val_ds_seed)
@@ -66,7 +117,7 @@ def get_trainer(config, model, tokenizer, train_dataset, val_dataset):
         args=training_args,
         train_dataset=train_dataset,
         eval_dataset=val_dataset,
-        # optimizer_cls_and_kwargs=optimizer_cls_and_kwargs,
+        optimizer_cls_and_kwargs=optimizer_cls_and_kwargs,
         data_collator=collator,
     )
 
