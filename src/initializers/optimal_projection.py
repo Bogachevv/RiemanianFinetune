@@ -47,8 +47,8 @@ class RSVD(TrainerCallback):
         out_features = lora_B.out_features
         r = self.target_rank
 
-        new_lora_A = nn.Linear(in_features, r, bias=False)
-        new_lora_B = nn.Linear(r, out_features, bias=False)
+        new_lora_A = nn.Linear(in_features, r, bias=False, device=A.device)
+        new_lora_B = nn.Linear(r, out_features, bias=False, device=B.device)
 
         new_lora_A.weight.data.copy_(A)
         new_lora_B.weight.data.copy_(B)
