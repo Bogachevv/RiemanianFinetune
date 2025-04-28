@@ -18,19 +18,40 @@ class FixedRank:
         # A, B = point
         # dot_A, dot_B = tangent_vec
 
-        # Z = A @ dot_B + dot_A @ B
-        Z = self.embedding(point, tangent_vec)
-        U, S, Vt = torch.linalg.svd(Z, full_matrices=False)
+        # # Z = A @ dot_B + dot_A @ B
+        # Z = self.embedding(point, tangent_vec, ambient=True)
+        # U, S, Vt = torch.linalg.svd(Z, full_matrices=False)
 
-        new_A = U[:, :self.r]
-        new_B = (torch.diag(S) @ Vt)[:self.r, :]
+        # new_A = U[:, :self.r]
+        # new_B = (torch.diag(S) @ Vt)[:self.r, :]
+        # return [new_A, new_B]
+
+        # A_part = [U_l, dot_A], B_part = [dot_B, Vt_r]
+        A_part, B_part = self.embedding(point, tangent_vec, ambient=False)
+        Q_l, R_l = torch.linalg.qr(A_part)
+        Q_r, R_r = torch.linalg.qr(B_part.T)
+        T = R_l @ R_r.T # (r, r)
+
+        U, S, Vt = torch.linalg.svd(T)
+        U = U[:, :self.r]
+        S = S[:self.r]
+        Vt = Vt[:self.r, :]
+        
+        new_A = Q_l @ U
+        new_B = torch.diag(S) @ Vt @ Q_r.T
         return [new_A, new_B]
 
-    def embedding(self, point: list, vec: list) -> torch.Tensor: 
+    def embedding(self, point: list, vec: list, ambient: bool = True) -> torch.Tensor: 
         U_l, _ = point
         _, Vt_r = self.to_right(point)
 
-        return U_l @ vec[1] + vec[0] @ Vt_r
+        # return (m, n) matrix
+        if ambient:
+            return U_l @ vec[1] + vec[0] @ Vt_r
+        
+        left  = torch.cat([U_l, vec[0]],  dim=1)
+        right = torch.cat([vec[1], Vt_r], dim=0)
+        return [left, right]
 
     def to_right(self, point: list):
         A, B = point 
