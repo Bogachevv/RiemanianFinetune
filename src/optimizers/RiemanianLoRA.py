@@ -89,41 +89,35 @@ class RiemannLora(Optimizer):
         beta = defaults.get('beta', 0.99)
         super().__init__(param_groups, {'lr' : lr, 'beta': beta})
     
-        self.manifold = FixedRank(r=25)
-
-        # REWRITE
-        self.momentum = [None] * len(self.param_groups)
-        self.prev_point = [None] * len(self.param_groups)
-
     @torch.no_grad()
-    def get_deltas(self, A, B) -> list:
+    def get_deltas(self, A, B, manifold) -> list:
         dot_A = A.grad.T
         dot_B = B.grad.T
 
-        return self.manifold.euclidian_to_reimanian(
+        return manifold.euclidian_to_reimanian(
             point=[A.T, B.T],
             vec=[dot_A, dot_B]
         )
 
     @torch.no_grad()
-    def apply_momentum(self, point: list, vec: list, group_idx: int, beta: float) -> list:
+    def apply_momentum(self, point: list, vec: list, state: dict, manifold: FixedRank, beta: float) -> list:
         
-        if self.momentum[group_idx] is None:
-            self.momentum[group_idx] = vec
-            self.prev_point[group_idx] = point
+        if 'momentum' not in state:
+            state['momentum'] = vec
+            state['prev_point'] = point
             
             return vec
         
-        m_vec = self.manifold.transport(
-            point_X=self.prev_point[group_idx], # source tangent space
-            point_Y=point,                      # destination tangent space
-            vec_X=self.momentum[group_idx]      # momentum vector from source tangent space
+        m_vec = manifold.transport(
+            point_X=state['prev_point'], # source tangent space
+            point_Y=point,               # destination tangent space
+            vec_X=state['momentum']      # momentum vector from source tangent space
         )
         dot_A = beta * m_vec[0] + (1 - beta) * vec[0]
         dot_B = beta * m_vec[1] + (1 - beta) * vec[1]
 
-        self.prev_point[group_idx] = point
-        self.momentum[group_idx] = [dot_A, dot_B]
+        state['prev_point'] = point
+        state['momentum'] = [dot_A, dot_B]
 
         return dot_A, dot_B
 
@@ -140,20 +134,29 @@ class RiemannLora(Optimizer):
             lr = group['lr']
             beta = group['beta']
             
-            dot_A, dot_B = self.get_deltas(A, B)
+            state = self.state[A]
+            if len(state) == 0:
+                state['step'] = 0
+                state['manifold'] = FixedRank(r=r)
+
+            manifold = state['manifold']
+            dot_A, dot_B = self.get_deltas(A, B, manifold=manifold)
 
             A = A.T
             B = B.T
 
             dot_A, dot_B = self.apply_momentum(
                 point=[A, B], vec=[dot_A, dot_B],
-                group_idx=group_idx, beta=beta
+                state=state,
+                manifold=manifold,
+                beta=beta,
             )
 
-            new_A, new_B = self.manifold.retraction(
+            new_A, new_B = manifold.retraction(
                 point=[A, B],
                 tangent_vec=[-lr * dot_A, B - lr * dot_B]
             )
 
             group['params'][A_idx].copy_(new_A.T)
             group['params'][B_idx].copy_(new_B.T)
+            state['step'] += 1
