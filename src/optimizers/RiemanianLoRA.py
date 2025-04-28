@@ -14,19 +14,6 @@ class FixedRank:
         # A_l \in St(m, r), B_r \in St(n, r) 
 
     def retraction(self, point, tangent_vec):
-        # REWRITE
-        # A, B = point
-        # dot_A, dot_B = tangent_vec
-
-        # # Z = A @ dot_B + dot_A @ B
-        # Z = self.embedding(point, tangent_vec, ambient=True)
-        # U, S, Vt = torch.linalg.svd(Z, full_matrices=False)
-
-        # new_A = U[:, :self.r]
-        # new_B = (torch.diag(S) @ Vt)[:self.r, :]
-        # return [new_A, new_B]
-
-        # A_part = [U_l, dot_A], B_part = [dot_B, Vt_r]
         A_part, B_part = self.embedding(point, tangent_vec, ambient=False)
         Q_l, R_l = torch.linalg.qr(A_part)
         Q_r, R_r = torch.linalg.qr(B_part.T)
@@ -83,9 +70,15 @@ class FixedRank:
         assert torch.allclose(U_l.T @ U_l, torch.eye(self.r, dtype=U_l.dtype), atol=1e-6)
         assert torch.allclose(Vt_r @ Vt_r.T, torch.eye(self.r, dtype=Vt_r.dtype), atol=1e-6)
 
-        Z = self.embedding(point_X, vec_X) # REWRITE IT
-        dot_U = (Z - U_l @ (U_l.T @ Z)) @ Vt_r.T
-        dot_V = U_l.T @ Z
+        # Z = self.embedding(point_X, vec_X) # REWRITE IT
+        # dot_U = (Z - U_l @ (U_l.T @ Z)) @ Vt_r.T
+        # dot_V = U_l.T @ Z
+        # return [dot_U, dot_V]
+
+        A_part, B_part = self.embedding(point_X, vec_X, ambient=False)
+        # Z = A_part @ B_part
+        dot_U = (A_part - U_l @ (U_l.T @ A_part)) @ (B_part @ Vt_r.T)
+        dot_V = (U_l.T @ A_part) @ B_part
         return [dot_U, dot_V]
 
 
