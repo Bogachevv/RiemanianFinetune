@@ -7,11 +7,18 @@ class FixedRank:
     def __init__(self, r: int):
         self.r = r
 
-        # point = A @ B ~ (A, B) 
-        # A \in St(m, r), left orthogonalization
-        #
-        # vec = A_l @ dot_B + dot_A @ B_r
-        # A_l \in St(m, r), B_r \in St(n, r) 
+        """
+        point = A @ B ~ (A, B) 
+        A \in St(m, r), left orthogonalization
+        
+        vec = A_l @ dot_B + dot_A @ B_r
+        A_l \in St(m, r), B_r \in St(n, r) 
+        """
+        
+    def norm2(self, point, vec):
+        dot_A, dot_B = vec
+        _, B = point 
+        return [torch.norm(dot_A)**2, torch.norm(dot_B)**2]
 
     def retraction(self, point, tangent_vec):
         A_part, B_part = self.embedding(point, tangent_vec, ambient=False)
@@ -67,14 +74,6 @@ class FixedRank:
         U_l, _ = point_Y
         _, Vt_r = self.to_right(point_Y)
 
-        assert torch.allclose(U_l.T @ U_l, torch.eye(self.r, dtype=U_l.dtype), atol=1e-6)
-        assert torch.allclose(Vt_r @ Vt_r.T, torch.eye(self.r, dtype=Vt_r.dtype), atol=1e-6)
-
-        # Z = self.embedding(point_X, vec_X) # REWRITE IT
-        # dot_U = (Z - U_l @ (U_l.T @ Z)) @ Vt_r.T
-        # dot_V = U_l.T @ Z
-        # return [dot_U, dot_V]
-
         A_part, B_part = self.embedding(point_X, vec_X, ambient=False)
         # Z = A_part @ B_part
         dot_U = (A_part - U_l @ (U_l.T @ A_part)) @ (B_part @ Vt_r.T)
@@ -83,11 +82,36 @@ class FixedRank:
 
 
 class RiemannLora(Optimizer):
-    def __init__(self,param_groups, **defaults):
+    def __init__(self, params, **defaults):
         
         lr = defaults.get('lr', 0.001)
-        beta = defaults.get('beta', 0.99)
-        super().__init__(param_groups, {'lr' : lr, 'beta': beta})
+        betas = defaults.get('betas', [0.9, 0.999])
+        super().__init__(params, {'lr' : lr, 'betas': betas})
+    
+    @torch.no_grad()
+    def apply_second_momentum(self, point: list, grad_vec: list, momentum_vec: list, state: dict, beta: list, manifold:FixedRank):
+        # bias_factor1 = (1 - beta[0] ** (state['step'] + 1))
+        # bias_factor2 = (1 - beta[1] ** (state['step'] + 1))
+        
+        norm = manifold.norm2(point=point, vec=grad_vec)
+        
+        if 'second_momentum' not in state:
+            
+            state['second_momentum'] = [norm[0] * (1-beta[1]), norm[1] * (1-beta[1])]
+            
+            addm = [1 / (torch.sqrt(state['second_momentum'][0]) + 1e-8), 1 / (torch.sqrt(state['second_momentum'][1]) + 1e-8)]
+            
+            dot_A, dot_B = momentum_vec[0] * addm[0], momentum_vec[1] * addm[1]
+            
+            return dot_A, dot_B
+        
+        state['second_momentum'] = [beta[1] * state['second_momentum'][0] + (1-beta[1]) * norm[0], beta[1] * state['second_momentum'][1] + (1-beta[1]) * norm[1]]
+        
+        addm = [1 / (torch.sqrt(state['second_momentum'][0]) + 1e-8), 1 / (torch.sqrt(state['second_momentum'][1]) + 1e-8)]
+            
+        dot_A, dot_B = momentum_vec[0] * addm[0], momentum_vec[1] * addm[1]
+        
+        return dot_A, dot_B 
     
     @torch.no_grad()
     def get_deltas(self, A, B, manifold) -> list:
@@ -103,7 +127,7 @@ class RiemannLora(Optimizer):
     def apply_momentum(self, point: list, vec: list, state: dict, manifold: FixedRank, beta: float) -> list:
         
         if 'momentum' not in state:
-            state['momentum'] = vec
+            state['momentum'] = vec[0] * (1-beta), vec[1] * (1-beta)
             state['prev_point'] = point
             
             return vec
@@ -132,7 +156,7 @@ class RiemannLora(Optimizer):
             r = A.shape[0]
 
             lr = group['lr']
-            beta = group['beta']
+            beta = group['betas']
             
             state = self.state[A]
             if len(state) == 0:
@@ -141,6 +165,7 @@ class RiemannLora(Optimizer):
 
             manifold = state['manifold']
             dot_A, dot_B = self.get_deltas(A, B, manifold=manifold)
+            grad_vec = [dot_A, dot_B]
 
             A = A.T
             B = B.T
@@ -149,7 +174,16 @@ class RiemannLora(Optimizer):
                 point=[A, B], vec=[dot_A, dot_B],
                 state=state,
                 manifold=manifold,
+                beta=beta[0],
+            )
+            
+            dot_A, dot_B = self.apply_second_momentum(
+                point = [A, B],
+                grad_vec=grad_vec,
+                momentum_vec=[dot_A, dot_B],
+                state=state,
                 beta=beta,
+                manifold=manifold
             )
 
             new_A, new_B = manifold.retraction(

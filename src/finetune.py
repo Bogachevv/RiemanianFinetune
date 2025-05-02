@@ -11,6 +11,12 @@ from omegaconf import OmegaConf
 import re
 from typing import Union, Optional
 
+import peft
+import peft.tuners
+import peft.tuners.lora
+from peft.tuners.lora import LoraLayer
+
+from RiemanianLoRA import RiemannLora
 
 def get_LoRA_plus(optimizer_config, model) -> tuple[torch.optim.Optimizer, dict]:
     """
@@ -48,15 +54,35 @@ def get_LoRA_RITE(optimizer_config, model) -> tuple[torch.optim.Optimizer, dict]
     :return: optimizer_cls_and_kwargs for Trainer
     """
 
-    pass
+    raise NotImplementedError()
 
 
-def get_Riemanian_LoRA(optimizer_config, model) -> tuple[torch.optim.Optimizer, dict]:
+def get_Riemanian_LoRA(optimizer_config: dict, model) -> tuple[torch.optim.Optimizer, dict]:
     """
     :return: optimizer_cls_and_kwargs for Trainer
     """
 
-    pass
+    param_groups = []
+    adapter_name = 'default'
+
+    for name, layer in model.named_modules():
+        if not isinstance(layer, LoraLayer):
+            continue
+
+        lora_A = layer.lora_A[adapter_name].weight
+        lora_B = layer.lora_B[adapter_name].weight
+
+        lora_A = ('lora_A.weight', lora_A)
+        lora_B = ('lora_B.weight', lora_B)
+        
+        param_groups.append({
+            "params": [lora_A, lora_B]
+        })
+    
+    optim_kwargs = optimizer_config.copy()
+    optim_kwargs['params'] = param_groups
+
+    return RiemannLora, optim_kwargs
 
 
 def get_optimizer_cls_and_kwargs(config, model) -> Optional[tuple[torch.optim.Optimizer, dict]]:
@@ -79,7 +105,7 @@ def get_optimizer_cls_and_kwargs(config, model) -> Optional[tuple[torch.optim.Op
     optim_kwargs = dict(optimizer_config)
     del optim_kwargs['optim'] # remove optimizer name from kwargs
 
-    optim_cls, optim_kwargs = configurator(optimizer_config, model)
+    optim_cls, optim_kwargs = configurator(optim_kwargs, model)
 
     print(
         f"Running with custom optimizer: {optim_cls}\nWith kwargs:\n\t", 

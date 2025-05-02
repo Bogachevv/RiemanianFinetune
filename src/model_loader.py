@@ -78,7 +78,7 @@ def _get_peft_new(config, model):
     else:
         raise ValueError('Incorrect FT type')
 
-    model_adapter = get_peft_model(model, adapter_config)
+    model = get_peft_model(model, adapter_config)
     
     print(f"Init args: {init_args}")
     LoRA_hash = init_LoRA(init_args, model)
@@ -87,9 +87,9 @@ def _get_peft_new(config, model):
         print(f"\t{layer_name}: {layer_hash}")
 
     save_initialization(init_args, model)
-    model_adapter.print_trainable_parameters()
+    model.print_trainable_parameters()
 
-    return model_adapter
+    return model
 
 
 def _get_peft_pretrained(config, model):

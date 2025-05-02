@@ -1,7 +1,7 @@
 import sys
 sys.path.append('./src')
-sys.path.append('./src/gsoft')
-sys.path.append('./src/HydraLoRA')
+sys.path.append('./src/optimizers')
+sys.path.append('./src/optimizers')
 
 from src.run_experimet import run
 
