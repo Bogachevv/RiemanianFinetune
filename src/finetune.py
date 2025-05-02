@@ -109,10 +109,10 @@ def get_optimizer_cls_and_kwargs(config, model) -> Optional[tuple[torch.optim.Op
 
     print(
         f"Running with custom optimizer: {optim_cls}\nWith kwargs:\n\t", 
-        '\n\t'.join(
+        '\n\t'.join(map(
             lambda itm: f"{itm[0]}: {itm[1]}",
             optim_kwargs.items()
-        )
+        ))
     )
 
     return optim_cls, optim_kwargs
@@ -139,7 +139,7 @@ def get_trainer(config, model, tokenizer, train_dataset, val_dataset):
 
     trainer = SFTTrainer(
         model=model,
-        tokenizer=tokenizer,
+        processing_class=tokenizer,
         args=training_args,
         train_dataset=train_dataset,
         eval_dataset=val_dataset,

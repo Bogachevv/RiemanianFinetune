@@ -146,7 +146,7 @@ class RiemannLora(Optimizer):
         return dot_A, dot_B
 
     @torch.no_grad()
-    def step(self):
+    def step(self, closure=None):
         for group_idx, group in enumerate(self.param_groups):
             A_idx = group['param_names'].index('lora_A.weight')
             B_idx = group['param_names'].index('lora_B.weight')
