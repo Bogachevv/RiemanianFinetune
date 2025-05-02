@@ -35,8 +35,6 @@ class RSVD(TrainerCallback):
         self.model = model
         self.target_rank = target_rank
 
-        self.deb_params = {}
-
     @torch.no_grad()
     def set_new_lora(self, A, B, module: LoraLayer):
         active_adapter = module.active_adapter[0]

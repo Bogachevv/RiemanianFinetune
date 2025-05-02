@@ -17,6 +17,8 @@ import peft.tuners.lora
 from peft.tuners.lora import LoraLayer
 
 from RiemanianLoRA import RiemannLora
+from NoOptimizer import NoOptimizer
+from optimal_projection import RSVD
 
 def get_LoRA_plus(optimizer_config, model) -> tuple[torch.optim.Optimizer, dict]:
     """
@@ -150,5 +152,41 @@ def get_trainer(config, model, tokenizer, train_dataset, val_dataset):
     if config.get('detailed_lora_logs', False):
         lora_callback = LoRAWandbLogger(model, config)
         trainer.add_callback(lora_callback)
+
+    return trainer
+
+def get_initialization_trainer(config, model, tokenizer, train_dataset, val_dataset):
+    training_args = SFTConfig(
+        **OmegaConf.to_object(config.trainer_config),
+    )
+
+    optimizer_cls_and_kwargs = (NoOptimizer, {})
+    
+    init_config = config.init_config
+    target_rank = init_config['target_rank']
+    q = init_config['q']
+    batch_size = init_config['batch_size']
+
+    response_template = '<|start_header_id|>assistant<|end_header_id|>'
+    print(f"WARNING: Collator response_template is fixed to {response_template}")
+    collator = DataCollatorForCompletionOnlyLM(response_template, tokenizer=tokenizer)
+
+    train_dataset = train_dataset.shuffle(42).select(range(batch_size))
+    trainer = SFTTrainer(
+        model=model,
+        processing_class=tokenizer,
+        args=training_args,
+        train_dataset=train_dataset,
+        eval_dataset=None,
+        optimizer_cls_and_kwargs=optimizer_cls_and_kwargs,
+        data_collator=collator,
+    )
+
+    init_callback = RSVD(
+        model=model,
+        target_rank=target_rank,
+        q=q,
+    )
+    trainer.add_callback(init_callback)
 
     return trainer

@@ -11,6 +11,18 @@ class Task(Enum):
     INFERENCE = 1,
     FINETUNE = 2,
     VALIDATE = 3,
+    INITIALIZE = 4,
+
+
+def run_initialize(config, model, tokenizer, train_dataset, val_dataset=None):
+    max_shard_size = config.get('save_shard_size', '5GB')
+    print(f"Max shard size: {max_shard_size}")
+    
+    trainer = finetune.get_initialization_trainer(config, model, tokenizer, train_dataset, val_dataset)
+    trainer.train()
+
+    model.save_pretrained(config.adapter_config.peft_pretrained_path, max_shard_size=max_shard_size)
+    tokenizer.save_pretrained(config.adapter_config.peft_pretrained_path)
 
 
 def run_finetune(config, model, tokenizer, train_dataset, val_dataset):
