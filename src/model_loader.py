@@ -81,7 +81,7 @@ def _get_peft_new(config, model):
     model = get_peft_model(model, adapter_config)
     
     print(f"Init args: {init_args}")
-    LoRA_hash = init_LoRA(init_args, model)
+    LoRA_hash = init_LoRA(init_args, init_args, model)
     print(f"Hashsums for LoRA layers:")
     for layer_name, layer_hash in LoRA_hash.items():
         print(f"\t{layer_name}: {layer_hash}")
