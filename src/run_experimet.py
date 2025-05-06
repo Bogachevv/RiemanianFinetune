@@ -79,6 +79,8 @@ def run_tasks(config):
             run_inference(config, pl, dataset['validation'], task_idx=i)
         elif task is Task.FINETUNE:
             run_finetune(config, model, tokenizer, dataset['train'], dataset['validation'])
+        elif task is Task.INITIALIZE:
+            run_initialize(config, model, tokenizer, dataset['train'], dataset['validation'])
         else:            
             raise ValueError(f'Incorrect value of {task=}\ntask must be instance of Task enum')
 

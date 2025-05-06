@@ -177,7 +177,7 @@ def get_initialization_trainer(config, model, tokenizer, train_dataset, val_data
         processing_class=tokenizer,
         args=training_args,
         train_dataset=train_dataset,
-        eval_dataset=None,
+        eval_dataset=val_dataset,
         optimizer_cls_and_kwargs=optimizer_cls_and_kwargs,
         data_collator=collator,
     )

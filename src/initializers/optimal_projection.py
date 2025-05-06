@@ -35,6 +35,12 @@ class RSVD(TrainerCallback):
         self.model = model
         self.target_rank = target_rank
 
+    def __str__(self):
+        return f"RSVD(target_rank={self.target_rank}, q={self.q})"
+
+    def __repr__(self):
+        return f"RSVD(target_rank={self.target_rank}, q={self.q})"
+
     @torch.no_grad()
     def set_new_lora(self, A, B, module: LoraLayer):
         active_adapter = module.active_adapter[0]
@@ -74,6 +80,7 @@ class RSVD(TrainerCallback):
                 Y = lora_A.grad.T
 
             Q, R = torch.linalg.qr(Y)
+            Q = Q / (Q.shape[0] ** 0.5)
             
             if self.step_no % 2 == 0:
                 lora_B.data.copy_(Q) # check transpose
@@ -100,7 +107,12 @@ class RSVD(TrainerCallback):
             lora_B = module.lora_B[active_adapter].weight
 
             Z = lora_A.grad
+            const = lora_B.shape[0] ** 0.5
+
             U_hat, S, Vt = torch.linalg.svd(Z, full_matrices=False)
+            # S = S * const  # uncomment if using S
+            U_hat = U_hat * const
+
             U = lora_B.data @ U_hat # check transpose
 
             r = self.target_rank
