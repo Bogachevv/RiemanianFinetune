@@ -93,7 +93,7 @@ def _get_peft_new(config, model):
 
 
 def _get_peft_pretrained(config, model):
-    adapter_pth = config.adapter_config.peft_pretrained_path
+    adapter_pth = config.adapter_config.peft_init_path
 
     model_adapter = PeftModel.from_pretrained(
         model=model,
