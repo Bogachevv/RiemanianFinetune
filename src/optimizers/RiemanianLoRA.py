@@ -96,19 +96,16 @@ class RiemannLora(Optimizer):
         norm = manifold.norm2(point=point, vec=grad_vec)
         
         if 'second_momentum' not in state:
-            
             state['second_momentum'] = [norm[0] * (1-beta[1]), norm[1] * (1-beta[1])]
             
             addm = [1 / (torch.sqrt(state['second_momentum'][0]) + 1e-8), 1 / (torch.sqrt(state['second_momentum'][1]) + 1e-8)]
-            
             dot_A, dot_B = momentum_vec[0] * addm[0], momentum_vec[1] * addm[1]
             
             return dot_A, dot_B
         
         state['second_momentum'] = [beta[1] * state['second_momentum'][0] + (1-beta[1]) * norm[0], beta[1] * state['second_momentum'][1] + (1-beta[1]) * norm[1]]
-        
+
         addm = [1 / (torch.sqrt(state['second_momentum'][0]) + 1e-8), 1 / (torch.sqrt(state['second_momentum'][1]) + 1e-8)]
-            
         dot_A, dot_B = momentum_vec[0] * addm[0], momentum_vec[1] * addm[1]
         
         return dot_A, dot_B 
@@ -194,3 +191,11 @@ class RiemannLora(Optimizer):
             group['params'][A_idx].copy_(new_A.T)
             group['params'][B_idx].copy_(new_B.T)
             state['step'] += 1
+
+
+class RiemannSGD(RiemannLora):    
+    @torch.no_grad()
+    def apply_second_momentum(self, point: list, grad_vec: list, momentum_vec: list, state: dict, beta: list, manifold: FixedRank):
+        # does nothing
+
+        return momentum_vec
