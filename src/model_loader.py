@@ -8,7 +8,7 @@ from transformers import pipeline
 from transformers.modeling_utils import load_sharded_checkpoint
 from peft import get_peft_model, PeftConfig, LoraConfig, PeftModel, TaskType
 
-from LoRA_init import hash_tensor, drop_init_args, init_LoRA, save_initialization
+from initializers.LoRA_init import hash_tensor, drop_init_args, init_LoRA, save_initialization
 
 from omegaconf import OmegaConf
 import re
