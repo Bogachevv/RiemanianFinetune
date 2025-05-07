@@ -103,8 +103,12 @@ def _get_peft_pretrained(config, model):
 
     adapter_config = OmegaConf.to_object(config.adapter_config.LoRA_config)
     init_args, adapter_config = drop_init_args(adapter_config)
+    print(f"Running with init_args:")
+    for arg_name, arg_val in init_args.items():
+        print(f"{arg_name}={arg_val}")
+
     if init_args.get('split2zero', False):
-        split_to_zero(model_adapter, adapter_config)
+        split_to_zero(model_adapter, config.adapter_config.LoRA_config)
 
     return model_adapter
 
