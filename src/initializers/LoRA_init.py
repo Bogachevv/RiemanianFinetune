@@ -13,7 +13,7 @@ from omegaconf import OmegaConf
 import re
 from typing import Literal
 
-__all__ = ['hash_tensor', 'init_LoRA', 'drop_init_args']
+__all__ = ['hash_tensor', 'init_LoRA', 'drop_init_args', 'split_to_zero']
 
 
 @torch.no_grad()
@@ -99,7 +99,9 @@ def _split_layer_to_zero(lora_layer: nn.Module, adapter_name: str = 'default'):
 
 
 @torch.no_grad()
-def _split_to_zero(model: nn.Module, lora_config):
+def split_to_zero(model: nn.Module, lora_config):
+    print(f"Splitting weights to zero: W = (W_0 - LoRA) + LoRA")
+
     for module_name, module in model.named_modules():
         if not check_target_module_exists(lora_config, module_name): continue
 
@@ -152,7 +154,7 @@ def init_LoRA(adapter_config, init_args, model) -> dict[str, int]:
     hashsums = _get_LoRA_hashsums(init_args, model)
 
     if init_args.get('split2zero', False):
-        _split_to_zero(model, adapter_config)
+        split_to_zero(model, adapter_config)
 
     return hashsums
 
