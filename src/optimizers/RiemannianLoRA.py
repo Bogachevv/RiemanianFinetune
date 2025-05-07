@@ -81,7 +81,7 @@ class FixedRank:
         return [dot_U, dot_V]
 
 
-class RiemannLora(Optimizer):
+class RiemannianLora(Optimizer):
     def __init__(self, params, **defaults):
         
         lr = defaults.get('lr', 0.001)
@@ -193,7 +193,15 @@ class RiemannLora(Optimizer):
             state['step'] += 1
 
 
-class RiemannSGD(RiemannLora):    
+class RiemannianSGD(RiemannianLora):
+    def __init__(self, params, **defaults):
+        
+        lr = defaults.get('lr', 0.001)
+        momentum = defaults.get('momentum', 0.0)
+
+        betas = [momentum, 0.0]
+        super().__init__(params, **{'lr' : lr, 'betas': betas})
+
     @torch.no_grad()
     def apply_second_momentum(self, point: list, grad_vec: list, momentum_vec: list, state: dict, beta: list, manifold: FixedRank):
         # does nothing
