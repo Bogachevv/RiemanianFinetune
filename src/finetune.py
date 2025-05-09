@@ -19,6 +19,8 @@ from peft.tuners.lora import LoraLayer
 from RiemannianLoRA import RiemannianLora, RiemannianSGD
 from NoOptimizer import NoOptimizer
 from optimal_projection import RSVD
+from LoraQR import LoraQR
+
 
 def get_LoRA_plus(optimizer_config, model) -> tuple[torch.optim.Optimizer, dict]:
     """
@@ -159,6 +161,10 @@ def get_trainer(config, model, tokenizer, train_dataset, val_dataset):
     if config.get('detailed_lora_logs', False):
         lora_callback = LoRAWandbLogger(model, config)
         trainer.add_callback(lora_callback)
+    
+    if config.get('lora_qr', False):
+        qr_callback = LoraQR(model=model, active_adapter='default')
+        trainer.add_callback(qr_callback)
 
     return trainer
 
