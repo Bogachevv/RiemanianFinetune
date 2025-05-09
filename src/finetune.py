@@ -17,9 +17,10 @@ import peft.tuners.lora
 from peft.tuners.lora import LoraLayer
 
 from RiemannianLoRA import RiemannianLora, RiemannianSGD
+from PseudoAdaGrad import PseudoAdaGrad
 from NoOptimizer import NoOptimizer
-from optimal_projection import RSVD
 from LoraQR import LoraQR
+from optimal_projection import RSVD
 
 
 def get_LoRA_plus(optimizer_config, model) -> tuple[torch.optim.Optimizer, dict]:
@@ -95,12 +96,37 @@ def get_Riemannian_SGD(optimizer_config: dict, model) -> tuple[torch.optim.Optim
     return RiemannianSGD, optim_kwargs
 
 
+def get_pseudo_adagrad(optimizer_config: dict, model) -> tuple[torch.optim.Optimizer, dict]:
+    param_groups = []
+    adapter_name = 'default'
+
+    for name, layer in model.named_modules():
+        if not isinstance(layer, LoraLayer):
+            continue
+
+        lora_A = layer.lora_A[adapter_name].weight
+        lora_B = layer.lora_B[adapter_name].weight
+
+        lora_A = ('lora_A.weight', lora_A)
+        lora_B = ('lora_B.weight', lora_B)
+        
+        param_groups.append({
+            "params": [lora_A, lora_B]
+        })
+    
+    optim_kwargs = optimizer_config.copy()
+    optim_kwargs['params'] = param_groups
+
+    return PseudoAdaGrad, optim_kwargs
+
+
 def get_optimizer_cls_and_kwargs(config, model) -> Optional[tuple[torch.optim.Optimizer, dict]]:
     name2optim = {
         'LoRA_plus': get_LoRA_plus,
         'LoRA_RITE': get_LoRA_RITE,
         'LoRA_Riemanian': get_Riemannian_LoRA,
         'SGD_Riemannian': get_Riemannian_SGD,
+        'PseudoAdaGrad': get_pseudo_adagrad,
     }
 
     optimizer_config = config.get('optimizer_config', None)
