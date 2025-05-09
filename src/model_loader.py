@@ -8,7 +8,7 @@ from transformers import pipeline
 from transformers.modeling_utils import load_sharded_checkpoint
 from peft import get_peft_model, PeftConfig, LoraConfig, PeftModel, TaskType
 
-from initializers.LoRA_init import hash_tensor, drop_init_args, init_LoRA, save_initialization
+from initializers.LoRA_init import hash_tensor, drop_init_args, init_LoRA, save_initialization, split_to_zero
 
 from omegaconf import OmegaConf
 import re
@@ -100,6 +100,15 @@ def _get_peft_pretrained(config, model):
         model_id=adapter_pth,
         is_trainable=config.adapter_config.peft_is_trainable,
     )
+
+    adapter_config = OmegaConf.to_object(config.adapter_config.LoRA_config)
+    init_args, adapter_config = drop_init_args(adapter_config)
+    print(f"Running with init_args:")
+    for arg_name, arg_val in init_args.items():
+        print(f"{arg_name}={arg_val}")
+
+    if init_args.get('split2zero', False):
+        split_to_zero(model_adapter, config.adapter_config.LoRA_config)
 
     return model_adapter
 

@@ -111,7 +111,9 @@ class RSVD(TrainerCallback):
 
             U_hat, S, Vt = torch.linalg.svd(Z, full_matrices=False)
             # S = S * const  # uncomment if using S
-            U_hat = U_hat * const
+            
+            # DEBUG: \|U\|_2 = 1 / sqrt(d), uncomment following line to get \|U\|_2 = 1
+            # U_hat = U_hat * const
 
             U = lora_B.data @ U_hat # check transpose
 

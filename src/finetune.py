@@ -16,7 +16,7 @@ import peft.tuners
 import peft.tuners.lora
 from peft.tuners.lora import LoraLayer
 
-from RiemanianLoRA import RiemannLora
+from RiemannianLoRA import RiemannianLora, RiemannianSGD
 from NoOptimizer import NoOptimizer
 from optimal_projection import RSVD
 
@@ -59,7 +59,7 @@ def get_LoRA_RITE(optimizer_config, model) -> tuple[torch.optim.Optimizer, dict]
     raise NotImplementedError()
 
 
-def get_Riemanian_LoRA(optimizer_config: dict, model) -> tuple[torch.optim.Optimizer, dict]:
+def get_Riemannian_LoRA(optimizer_config: dict, model) -> tuple[torch.optim.Optimizer, dict]:
     """
     :return: optimizer_cls_and_kwargs for Trainer
     """
@@ -84,14 +84,21 @@ def get_Riemanian_LoRA(optimizer_config: dict, model) -> tuple[torch.optim.Optim
     optim_kwargs = optimizer_config.copy()
     optim_kwargs['params'] = param_groups
 
-    return RiemannLora, optim_kwargs
+    return RiemannianLora, optim_kwargs
+
+
+def get_Riemannian_SGD(optimizer_config: dict, model) -> tuple[torch.optim.Optimizer, dict]:
+    _, optim_kwargs = get_Riemannian_LoRA(optimizer_config, model)
+
+    return RiemannianSGD, optim_kwargs
 
 
 def get_optimizer_cls_and_kwargs(config, model) -> Optional[tuple[torch.optim.Optimizer, dict]]:
     name2optim = {
         'LoRA_plus': get_LoRA_plus,
         'LoRA_RITE': get_LoRA_RITE,
-        'LoRA_Riemanian': get_Riemanian_LoRA,
+        'LoRA_Riemanian': get_Riemannian_LoRA,
+        'SGD_Riemannian': get_Riemannian_SGD,
     }
 
     optimizer_config = config.get('optimizer_config', None)
