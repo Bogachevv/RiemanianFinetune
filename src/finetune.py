@@ -167,7 +167,7 @@ def get_trainer(config, model, tokenizer, train_dataset, val_dataset):
             val_dataset = val_dataset.shuffle(config.val_ds_seed)
         
         val_dataset = val_dataset.select(
-            range(config.val_ds_seed)
+            range(config.val_ds_size)
         )
         
     response_template = '<|start_header_id|>assistant<|end_header_id|>'
