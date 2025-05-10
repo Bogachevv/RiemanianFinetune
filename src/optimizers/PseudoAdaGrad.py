@@ -26,7 +26,7 @@ class PseudoAdaGrad(Optimizer):
         return [state['momentum'][0] / (np.sqrt(state['second_momentum'][0]) + 1e-8), state['momentum'][1] / (np.sqrt(state['second_momentum'][1]) + 1e-8)] 
     
     @torch.no_grad()
-    def step(self):
+    def step(self, closure=None):
         for group_idx, group in enumerate(self.param_groups):
             A_idx = group['param_names'].index('lora_A.weight')
             B_idx = group['param_names'].index('lora_B.weight')
