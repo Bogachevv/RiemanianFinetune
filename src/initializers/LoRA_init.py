@@ -72,6 +72,37 @@ def _init_st(init_args, model, factor: Literal['A', 'B', 'both']):
             nn.init.zeros_(layer.default.weight)
 
 
+def _init_riemannian(init_args, model):
+    lora_A_pattern = re.compile(r'.lora_A$')
+    lora_B_pattern = re.compile(r'.lora_B$')
+
+    seed = init_args.get('init_seed', 42)
+    if torch.cuda.is_available():
+        g = torch.cuda.manual_seed_all(seed)
+    else:
+        g = torch.manual_seed(seed)
+
+    for layer_name, layer in model.named_modules():
+        if lora_A_pattern.findall(layer_name):
+            r, m = layer['default'].weight.shape
+            r = r // 2
+
+            A_params = layer['default'].weight.new_empty(size=(r, m))
+            nn.init.orthogonal_(A_params, gain=1.0)
+            A_params = torch.cat([A_params, torch.zeros_like(A_params)], dim=0)
+
+            layer['default'].weight.copy_(A_params)
+        elif lora_B_pattern.findall(layer_name):
+            n, r = layer['default'].weight.shape
+            r = r // 2
+
+            B_params = layer['default'].weight.new_empty(size=(n, r))
+            nn.init.orthogonal_(B_params, gain=n ** (-0.5))
+            B_params = torch.cat([B_params, B_params], dim=1)
+
+            layer['default'].weight.copy_(B_params)
+
+
 def _freeze_A(init_args, model):
     A_pattern = re.compile(r'.lora_A$')
     for layer_name, layer in model.named_modules():
@@ -140,6 +171,8 @@ def init_LoRA(adapter_config, init_args, model) -> dict[str, int]:
             _init_st(init_args, model, factor='B')
         elif strategy == 'orthogonal_both':
             _init_st(init_args, model, factor='both')
+        elif strategy == 'riemannian':
+            _init_riemannian(init_args, model)
         else:
             raise ValueError(f'Incorrect {strategy=}')
     
