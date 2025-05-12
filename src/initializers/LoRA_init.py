@@ -88,7 +88,7 @@ def _init_riemannian(init_args, model):
             r = r // 2
 
             A_params = layer['default'].weight.new_empty(size=(r, m))
-            nn.init.orthogonal_(A_params, gain=1.0)
+            nn.init.orthogonal_(A_params, gain=1.0, generator=g)
             A_params = torch.cat([A_params, torch.zeros_like(A_params)], dim=0)
 
             layer['default'].weight.copy_(A_params)
@@ -97,7 +97,7 @@ def _init_riemannian(init_args, model):
             r = r // 2
 
             B_params = layer['default'].weight.new_empty(size=(n, r))
-            nn.init.orthogonal_(B_params, gain=n ** (-0.5))
+            nn.init.orthogonal_(B_params, gain=n ** (-0.5), generator=g)
             B_params = torch.cat([B_params, B_params], dim=1)
 
             layer['default'].weight.copy_(B_params)
