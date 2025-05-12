@@ -21,6 +21,7 @@ def hash_tensor(tensor):
     return hash(tuple(tensor.reshape(-1).tolist()))
 
 
+@torch.no_grad()
 def _init_kaiming(init_args, model, factor: Literal['A', 'B']):
     if factor == 'A':
         kaiming_pattern = re.compile(r'.lora_A$')
@@ -46,6 +47,7 @@ def _init_kaiming(init_args, model, factor: Literal['A', 'B']):
             nn.init.zeros_(layer.default.weight)
 
 
+@torch.no_grad()
 def _init_st(init_args, model, factor: Literal['A', 'B', 'both']):
     if factor == 'A':
         st_pattern = re.compile(r'.lora_A$')
@@ -72,6 +74,7 @@ def _init_st(init_args, model, factor: Literal['A', 'B', 'both']):
             nn.init.zeros_(layer.default.weight)
 
 
+@torch.no_grad()
 def _init_riemannian(init_args, model):
     lora_A_pattern = re.compile(r'.lora_A$')
     lora_B_pattern = re.compile(r'.lora_B$')
@@ -151,6 +154,7 @@ def _get_LoRA_hashsums(init_args, model) -> dict[str, int]:
     return hashsums
 
 
+@torch.no_grad()
 def init_LoRA(adapter_config, init_args, model) -> dict[str, int]:
     '''
         Init LoRA weights
