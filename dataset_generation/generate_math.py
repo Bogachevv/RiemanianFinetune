@@ -49,7 +49,8 @@ def _get_GSM8K_instructions(example, tokenizer):
     instructions = [
         {
             "role": "system",
-            "content": "You are an expert math problem solver. When solving any mathematical problem, you must follow these rules:\n1. Carefully analyze the problem step by step\n2. Show your reasoning and calculations clearly\n3. Conclude your answer with exactly the following phrase: 'The answer is: [answer]' (including the colon and space before the answer)\n4. Never add any text after the answer"
+            # "content": "You are an expert math problem solver. When solving any mathematical problem, you must follow these rules:\n1. Carefully analyze the problem step by step\n2. Show your reasoning and calculations clearly\n3. Conclude your answer with exactly the following phrase: 'The answer is: [answer]' (including the colon and space before the answer)\n4. Never add any text after the answer"
+            "content": f"Below is an instruction that describes a math task. Solve the problems and use \"The answer is:\" at the end of your answer",
         },
         {
             "role": "user", 
@@ -195,6 +196,21 @@ def _load_and_process_task(config, tokenizer, task_name: str):
     return DatasetDict({
         'train': train_dataset,
         'validation': validation_dataset
+    })
+
+
+def generate_combination(config_pth, out_dir):
+    config = OmegaConf.load(config_pth)
+
+    tokenizer = _load_tokenizer(config)
+
+    meta_math = _load_and_process_task(config, tokenizer, task_name='MATH')
+    gsm8k = _load_and_process_task(config, tokenizer, task_name='GSM8K')
+
+    return DatasetDict({
+        'train': meta_math['train'],
+        'validation': meta_math['validation'],
+        'test': gsm8k['test']
     })
 
 
