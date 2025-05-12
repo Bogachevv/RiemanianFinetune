@@ -180,6 +180,7 @@ class RiemannianLora(Optimizer):
             )
             
             dot_A, dot_B = self.apply_second_momentum(
+                point=point,
                 grad_vec=grad_vec,
                 momentum_vec=momentum_vec,
                 state=state,
