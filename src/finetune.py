@@ -205,6 +205,7 @@ def get_initialization_trainer(config, model, tokenizer, train_dataset, val_data
     target_rank = init_config['target_rank']
     q = init_config['q']
     batch_size = init_config['batch_size']
+    is_riemannian = init_config['is_riemannian']
 
     response_template = '<|start_header_id|>assistant<|end_header_id|>'
     print(f"WARNING: Collator response_template is fixed to {response_template}")
@@ -225,6 +226,7 @@ def get_initialization_trainer(config, model, tokenizer, train_dataset, val_data
         model=model,
         target_rank=target_rank,
         q=q,
+        is_riemannian=is_riemannian,
     )
     trainer.add_callback(init_callback)
 
