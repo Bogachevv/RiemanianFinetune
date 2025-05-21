@@ -6,6 +6,13 @@ from transformers import TrainingArguments, Trainer, TrainerState, TrainerContro
 from transformers.integrations import WandbCallback
 from peft import get_peft_model, LoraConfig, TaskType, PeftModel, PeftConfig
 
+import peft
+import peft.tuners
+import peft.tuners.lora
+from peft.tuners.lora import LoraLayer
+
+from RiemannianLoRA import FixedRank
+
 import wandb
 import re
 from omegaconf import OmegaConf
@@ -60,3 +67,117 @@ class LoRAWandbLogger(WandbCallback):
 
         wandb.log(gradients, global_step)
         wandb.log(weights, global_step)
+
+
+class RiemannianLoRAWandbLogger(WandbCallback):
+    def __init__(self, model: PeftModel, config, consistency_check: bool = False):
+        super().__init__()
+
+        self.model = model
+    
+        target_modules = config.adapter_config.target_modules
+        self.module_re = re.compile('|'.join(re.escape(e) for e in target_modules))
+        self.layer_re = re.compile('\.\d+')
+        self.consistancy_check = consistency_check
+        self.manifolds = {}
+
+        print(f"RiemannianLoRA logger enabled, {consistency_check=}")
+
+    def _parse_layer_name(self, name: str) -> tuple[int, str]:
+        """
+        :return: layer num, module name, lora factor
+        """
+        module_name = self.module_re.findall(name)[0]
+        layer_no = self.layer_re.findall(name)[0]
+
+        return int(layer_no[1:]), module_name
+
+    # get_deltas cloned from RiemannianLoRA
+    @torch.no_grad()
+    def get_deltas(self, A, B, manifold: FixedRank) -> tuple[list, list]:
+        # A = (A_l, 0)
+        # B = (B, B_r)
+        
+        dot_A = A.grad.T  # (m, 2*r)
+        dot_B = B.grad.T  # (2*r, n)
+
+        r = manifold.r
+        dot_A = dot_A[:, r:]
+        dot_B = dot_B[:r, :]
+        
+        A = A.T[:, :r]
+        B = B.T[:r, :]
+        point = [A, B]
+        
+        vec = manifold.euclidian_to_reimanian(
+            point=point,
+            vec=[dot_A, dot_B]
+        )
+
+        return point, vec
+
+    @torch.no_grad()
+    def check_consistency(self, A, B, manifold: FixedRank) -> None:
+        A_weight: torch.Tensor = A.T[:, :r]
+        B_weight: torch.Tensor = B.T[:r, :]
+        
+        A_compl = A.T[:, r:]
+        B_compl = B.T[r:, :]
+
+        r = manifold.r
+        r_eye = torch.eye(r, device=A_weight.device, dtype=A_weight.dtype)
+        B_qr = torch.linalg.qr(B_weight.T).Q.T
+
+        assert torch.allclose(A.T @ A, r_eye, atol=1e-5), f"A is not orthogonal: {torch.linalg.norm(A.T @ A - r_eye)}"
+        assert torch.allclose(B_compl @ B_compl.T, r_eye, atol=1e-5), f"Complementary to B is not orthogonal: {torch.linalg.norm(B_compl @ B_compl.T - r_eye)}"
+
+        assert torch.allclose(A_compl, torch.zeros_like(A_weight), atol=1e-5), f"Complementary to A is not zero: {torch.linalg.norm(A_compl)}"
+        assert torch.allclose(B_qr @ B_qr.T, B_compl @ B_compl.T, atol=1e-5), f"Complementary to B is not Q factor for B: {torch.linalg.norm(B_qr @ B_qr.T - B_compl @ B_compl.T)}"
+
+    @torch.no_grad()
+    def on_optimizer_step(self, args: TrainingArguments, state: TrainerState, control: TrainerControl, **kwargs):
+        """
+        Event called after the optimizer step but before gradients are zeroed out. Useful for monitoring gradients.
+        """
+        global_step = state.global_step
+        if global_step % state.logging_steps != 0:
+            return
+        
+        model = self.model
+        A_norms = {}
+        B_norms = {}
+        dot_A_norms = {}
+        dot_B_norms = {}
+
+        for module_name, module in self.model.named_modules():
+            if not isinstance(module, LoraLayer):
+                continue
+            
+            A = module.lora_A['default'].weight
+            B = module.lora_A['default'].weight
+            r = A.shape[0] // 2
+
+            if module_name not in self.manifolds:
+                self.manifolds[module_name] = FixedRank(r=r)
+            manifold = self.manifolds[module_name]
+
+            point, grad_vec = self.get_deltas(A, B, manifold=manifold)
+            if self.consistency_check:
+                self.check_consistency(A, B, manifold)
+
+            A, B = point
+            dot_A, dot_B = grad_vec
+            
+            layer_no, weight_name = self._parse_layer_name(module_name)
+            log_name = f'layer_{layer_no}.{weight_name}'
+
+            A_norms[f'weight_lora_A/{log_name}'] = torch.linalg.norm(A).item()
+            B_norms[f'weight_lora_B/{log_name}'] = torch.linalg.norm(B).item()
+
+            dot_A_norms[f'grad_lora_A/{log_name}'] = torch.linalg.norm(dot_A).item()
+            dot_B_norms[f'grad_lora_B/{log_name}'] = torch.linalg.norm(dot_B).item()
+
+        wandb.log(A_norms, global_step)
+        wandb.log(B_norms, global_step)
+        wandb.log(dot_A_norms, global_step)
+        wandb.log(dot_B_norms, global_step)

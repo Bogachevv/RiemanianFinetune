@@ -4,7 +4,7 @@ import torch.nn.functional as F
 
 import transformers
 from trl import SFTConfig, SFTTrainer, DataCollatorForCompletionOnlyLM
-from loggers import LoRAWandbLogger
+from loggers import LoRAWandbLogger, RiemannianLoRAWandbLogger
 
 import wandb
 from omegaconf import OmegaConf
@@ -187,6 +187,10 @@ def get_trainer(config, model, tokenizer, train_dataset, val_dataset):
     if config.get('detailed_lora_logs', False):
         lora_callback = LoRAWandbLogger(model, config)
         trainer.add_callback(lora_callback)
+    
+    if config.get('detailed_riemannian_logs', False):
+        riemannian_callback = RiemannianLoRAWandbLogger(model, config, consistency_check=False)
+        trainer.add_callback(riemannian_callback)
     
     if config.get('lora_qr', False):
         qr_callback = LoraQR(model=model, active_adapter='default')
