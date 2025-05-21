@@ -207,11 +207,17 @@ def generate_combination(config_pth, out_dir):
     meta_math = _load_and_process_task(config, tokenizer, task_name='MATH')
     gsm8k = _load_and_process_task(config, tokenizer, task_name='GSM8K')
 
-    return DatasetDict({
+    combined_dataset = DatasetDict({
         'train': meta_math['train'],
         'validation': meta_math['validation'],
         'test': gsm8k['validation']
     })
+
+    combined_dataset.save_to_disk(
+        dataset_dict_path=out_dir,
+        max_shard_size=config.get('max_shard_size', None),
+        num_proc=config.get('num_proc', None),
+    )
 
 
 def generate_task(config_pth, out_dir, task_name: str):
