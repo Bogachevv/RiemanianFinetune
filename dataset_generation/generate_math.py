@@ -187,6 +187,7 @@ def _load_and_process_task(config, tokenizer, task_name: str):
     )
     
     if 'test' not in dataset:
+        print(f"Splitting {task_name} dataset's train to train and validation")
         dataset = dataset['train'].train_test_split(test_size=0.2)
 
     train_dataset =      dataset['train'].select_columns(['text', 'text_wa_answer', 'correct_answer'])
@@ -209,7 +210,7 @@ def generate_combination(config_pth, out_dir):
     return DatasetDict({
         'train': meta_math['train'],
         'validation': meta_math['validation'],
-        'test': gsm8k['test']
+        'test': gsm8k['validation']
     })
 
 
