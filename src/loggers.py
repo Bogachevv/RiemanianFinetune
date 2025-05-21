@@ -78,7 +78,7 @@ class RiemannianLoRAWandbLogger(WandbCallback):
         target_modules = config.adapter_config.target_modules
         self.module_re = re.compile('|'.join(re.escape(e) for e in target_modules))
         self.layer_re = re.compile('\.\d+')
-        self.consistancy_check = consistency_check
+        self.consistency_check = consistency_check
         self.manifolds = {}
 
         print(f"RiemannianLoRA logger enabled, {consistency_check=}")
@@ -117,22 +117,24 @@ class RiemannianLoRAWandbLogger(WandbCallback):
         return point, vec
 
     @torch.no_grad()
-    def check_consistency(self, A, B, manifold: FixedRank) -> None:
+    def check_consistency(self, A, B, manifold: FixedRank) -> tuple[float, float, float, float]:
+        r = manifold.r
+
         A_weight: torch.Tensor = A.T[:, :r]
         B_weight: torch.Tensor = B.T[:r, :]
         
         A_compl = A.T[:, r:]
         B_compl = B.T[r:, :]
 
-        r = manifold.r
         r_eye = torch.eye(r, device=A_weight.device, dtype=A_weight.dtype)
         B_qr = torch.linalg.qr(B_weight.T).Q.T
 
-        assert torch.allclose(A.T @ A, r_eye, atol=1e-5), f"A is not orthogonal: {torch.linalg.norm(A.T @ A - r_eye)}"
-        assert torch.allclose(B_compl @ B_compl.T, r_eye, atol=1e-5), f"Complementary to B is not orthogonal: {torch.linalg.norm(B_compl @ B_compl.T - r_eye)}"
+        A_weight_res = torch.linalg.norm(A_weight.T @ A_weight - r_eye).item()
+        B_compl_res  = torch.linalg.norm(B_compl @ B_compl.T - r_eye).item()
+        A_compl_res  = torch.linalg.norm(A_compl).item()
+        B_weight_res = torch.linalg.norm(B_qr @ B_qr.T - B_compl @ B_compl.T)
 
-        assert torch.allclose(A_compl, torch.zeros_like(A_weight), atol=1e-5), f"Complementary to A is not zero: {torch.linalg.norm(A_compl)}"
-        assert torch.allclose(B_qr @ B_qr.T, B_compl @ B_compl.T, atol=1e-5), f"Complementary to B is not Q factor for B: {torch.linalg.norm(B_qr @ B_qr.T - B_compl @ B_compl.T)}"
+        return A_weight_res, B_weight_res, A_compl_res, B_compl_res
 
     @torch.no_grad()
     def on_optimizer_step(self, args: TrainingArguments, state: TrainerState, control: TrainerControl, **kwargs):
@@ -149,12 +151,17 @@ class RiemannianLoRAWandbLogger(WandbCallback):
         dot_A_norms = {}
         dot_B_norms = {}
 
+        A_weight_res_dict = {}
+        B_weight_res_dict = {}
+        A_compl_res_dict = {}
+        B_compl_res_dict = {}
+
         for module_name, module in self.model.named_modules():
             if not isinstance(module, LoraLayer):
                 continue
             
             A = module.lora_A['default'].weight
-            B = module.lora_A['default'].weight
+            B = module.lora_B['default'].weight
             r = A.shape[0] // 2
 
             if module_name not in self.manifolds:
@@ -163,7 +170,12 @@ class RiemannianLoRAWandbLogger(WandbCallback):
 
             point, grad_vec = self.get_deltas(A, B, manifold=manifold)
             if self.consistency_check:
-                self.check_consistency(A, B, manifold)
+                A_weight_res, B_weight_res, A_compl_res, B_compl_res = self.check_consistency(A, B, manifold)
+                
+                A_weight_res_dict[f'A_weight_res/{module_name}'] = A_weight_res
+                B_weight_res_dict[f'B_weight_res/{module_name}'] = B_weight_res
+                A_compl_res_dict[f'A_compl_res/{module_name}'] = A_compl_res
+                B_compl_res_dict[f'B_compl_res/{module_name}'] = B_compl_res
 
             A, B = point
             dot_A, dot_B = grad_vec
@@ -181,3 +193,9 @@ class RiemannianLoRAWandbLogger(WandbCallback):
         wandb.log(B_norms, global_step)
         wandb.log(dot_A_norms, global_step)
         wandb.log(dot_B_norms, global_step)
+
+        if self.consistency_check:
+            wandb.log(A_weight_res_dict, global_step)
+            wandb.log(B_weight_res_dict, global_step)
+            wandb.log(A_compl_res_dict, global_step)
+            wandb.log(B_compl_res_dict, global_step)
