@@ -13,7 +13,7 @@ import argparse
 
 def _get_MATH_instructions(example, tokenizer):
     instructions = [
-        {"role": "system", "content": f"Below is an instruction that describes a math task. Solve the problems and use \"The answer is:\" at the end of your answer"},
+        {"role": "system", "content": f"Below is an instruction that describes a task. Write a response that appropriately completes the request. Solve the problem and use \"The answer is:\" at the end of your answer"},
         {"role": "user", "content": example['query']},
     ]
     start_index = example['response'].find("The answer is:")
@@ -28,7 +28,7 @@ def _get_MATH_instructions(example, tokenizer):
         {"role": "assistant", "content": example['response']}
     ]
     instructions_wa = [
-        {"role": "assistant", "content": f""}
+        {"role": "assistant", "content": f"Let's think step by step. "}
     ]
 
     text = tokenizer.apply_chat_template(
@@ -49,8 +49,7 @@ def _get_GSM8K_instructions(example, tokenizer):
     instructions = [
         {
             "role": "system",
-            # "content": "You are an expert math problem solver. When solving any mathematical problem, you must follow these rules:\n1. Carefully analyze the problem step by step\n2. Show your reasoning and calculations clearly\n3. Conclude your answer with exactly the following phrase: 'The answer is: [answer]' (including the colon and space before the answer)\n4. Never add any text after the answer"
-            "content": f"Below is an instruction that describes a math task. Solve the problems and use \"The answer is:\" at the end of your answer",
+            "content": f"Below is an instruction that describes a task. Write a response that appropriately completes the request. Solve the problem and use \"The answer is:\" at the end of your answer",
         },
         {
             "role": "user", 
@@ -68,7 +67,7 @@ def _get_GSM8K_instructions(example, tokenizer):
     ]
     
     instructions_wa = [
-        {"role": "assistant", "content": f""}
+        {"role": "assistant", "content": f"Let's think step by step. "}
     ]
 
     text = tokenizer.apply_chat_template(
