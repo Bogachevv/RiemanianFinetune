@@ -99,9 +99,20 @@ def _init_riemannian(init_args, model):
             n, r = layer['default'].weight.shape
             r = r // 2
 
+            B_gain_npwr = init_args.get('B_gain_npwr', None)
+            B_gain_rpwr = init_args.get('B_gain_rpwr', None)
+            B_gain_mult = init_args.get('B_gain_mult', 1.0)
+            gain = B_gain_mult
+
+            if B_gain_npwr is not None:
+                gain = gain * (n ** B_gain_npwr)
+            if B_gain_rpwr is not None:
+                gain = gain * (r ** B_gain_rpwr)
+            print(f"Riemannian initialization gain for {layer_name} is {gain=:3.3e}")
+
             B_params = layer['default'].weight.new_empty(size=(n, r))
             nn.init.orthogonal_(B_params, gain=1.0, generator=g)
-            B_params = torch.cat([B_params * (n ** (-0.5)), B_params], dim=1)
+            B_params = torch.cat([B_params * gain, B_params], dim=1)
 
             layer['default'].weight.copy_(B_params)
 
@@ -209,7 +220,7 @@ def drop_init_args(adapter_config) -> tuple[dict, dict]:
     '''
         :return tuple[dict, dict]: init_args, adapter_config
     '''
-    args_to_drop = ('init_strategy', 'freeze', 'init_seed', 'save_initialization_pth', 'split2zero')
+    args_to_drop = ('init_strategy', 'freeze', 'init_seed', 'save_initialization_pth', 'split2zero', 'B_gain_npwr', 'B_gain_rpwr', 'B_gain_mult')
     init_args = {}
 
     for arg in args_to_drop:
