@@ -117,6 +117,32 @@ def _init_riemannian(init_args, model):
             layer['default'].weight.copy_(B_params)
 
 
+@torch.no_grad()
+def normalize_riemannian(init_args, model):
+    lora_A_pattern = re.compile(r'.lora_A$')
+    lora_B_pattern = re.compile(r'.lora_B$')
+
+    for layer_name, layer in model.named_modules():
+        if lora_B_pattern.findall(layer_name):
+            n, r = layer['default'].weight.shape
+            r = r // 2
+            B_params = layer['default'].weight # (n, 2r)
+
+            B_gain_npwr = init_args.get('B_gain_npwr', None)
+            B_gain_rpwr = init_args.get('B_gain_rpwr', None)
+            B_gain_mult = init_args.get('B_gain_mult', 1.0)
+            gain = B_gain_mult
+
+            if B_gain_npwr is not None:
+                gain = gain * (n ** B_gain_npwr)
+            if B_gain_rpwr is not None:
+                gain = gain * (r ** B_gain_rpwr)
+            print(f"Riemannian normalization gain for {layer_name} is {gain=:3.3e}")
+
+            B_params[:, :r] *= gain
+            layer['default'].weight.copy_(B_params)
+
+
 def _freeze_A(init_args, model):
     A_pattern = re.compile(r'.lora_A$')
     for layer_name, layer in model.named_modules():
