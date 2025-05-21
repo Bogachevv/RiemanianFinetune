@@ -9,6 +9,11 @@ from transformers.modeling_utils import load_sharded_checkpoint
 from peft import get_peft_model, PeftConfig, LoraConfig, PeftModel, TaskType
 from peft.tuners.tuners_utils import check_target_module_exists
 
+import peft
+import peft.tuners
+import peft.tuners.lora
+from peft.tuners.lora import LoraLayer
+
 from omegaconf import OmegaConf
 import re
 from typing import Literal
@@ -172,7 +177,7 @@ def drop_init_args(adapter_config) -> tuple[dict, dict]:
     '''
         :return tuple[dict, dict]: init_args, adapter_config
     '''
-    args_to_drop = ('init_strategy', 'freeze', 'init_seed', 'save_initialization_pth', 'split2zero')
+    args_to_drop = ('init_strategy', 'freeze', 'init_seed', 'save_initialization_pth', 'split2zero', 'galora_normalize')
     init_args = {}
 
     for arg in args_to_drop:
@@ -182,3 +187,33 @@ def drop_init_args(adapter_config) -> tuple[dict, dict]:
         del adapter_config[arg]
 
     return init_args, adapter_config
+
+
+@torch.no_grad()
+def _galora_normalize_layer(layer: LoraLayer, adapter_name: str = 'default', gamma: int = 16, compensation: bool = True):
+    m = layer.base_layer.out_features
+    n = layer.base_layer.in_features
+
+    A = layer.lora_A[adapter_name].weight
+    B = layer.lora_B[adapter_name].weight
+
+    if compensation:
+        const = B.shape[0] ** 0.5
+    else:
+        const = 1.0
+    
+    B = B * ((m ** 0.25 / gamma ** 0.5) * const)
+    A = A * (m ** 0.25 / gamma ** 0.5)
+
+    layer.lora_A[adapter_name].weight.copy_(A)
+    layer.lora_B[adapter_name].weight.copy_(B)
+
+
+@torch.no_grad()
+def galora_normalize(model, adapter_name: str = 'default', gamma: int = 16, compensation: bool = True):
+    for name, layer in model.named_modules():
+        if not isinstance(layer, LoraLayer):
+            continue
+
+        print(f"Scaling layer {name}")
+        _galora_normalize_layer(layer, adapter_name, gamma, compensation)
