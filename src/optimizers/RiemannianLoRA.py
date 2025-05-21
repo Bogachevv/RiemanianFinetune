@@ -64,6 +64,10 @@ class FixedRank:
         # project dot_A on orhogonal complement to span(A)
         dot_A -= A @ (A.T @ dot_A)
 
+        # process to left-right orhogonalization
+        Q, R = torch.linalg.qr(B.T)
+        dot_A = dot_A @ R.T
+
         return dot_A, dot_B
 
     def transport(self, point_X: list, point_Y: list, vec_X: list):
@@ -107,27 +111,14 @@ class RiemannianLora(Optimizer):
         return dot_A, dot_B 
     
     @torch.no_grad()
-    def get_deltas(self, A, B, manifold: FixedRank) -> tuple[list, list]:
-        # A = (A_l, 0)
-        # B = (B, B_r)
-        
-        dot_A = A.grad.T  # (m, 2*r)
-        dot_B = B.grad.T  # (2*r, n)
+    def get_deltas(self, A, B, manifold) -> list:
+        dot_A = A.grad.T
+        dot_B = B.grad.T
 
-        r = manifold.r
-        dot_A = dot_A[:, r:]
-        dot_B = dot_B[:r, :]
-        
-        A = A.T[:, :r]
-        B = B.T[:r, :]
-        point = [A, B]
-        
-        vec = manifold.euclidian_to_reimanian(
-            point=point,
+        return manifold.euclidian_to_reimanian(
+            point=[A.T, B.T],
             vec=[dot_A, dot_B]
         )
-
-        return point, vec
 
     @torch.no_grad()
     def apply_momentum(self, point: list, vec: list, state: dict, manifold: FixedRank, beta: float) -> list:
@@ -159,7 +150,7 @@ class RiemannianLora(Optimizer):
             
             A = group['params'][A_idx]  ## is orhogonal
             B = group['params'][B_idx]
-            r = A.shape[0] // 2
+            r = A.shape[0]
 
             lr = group['lr']
             beta = group['betas']
@@ -170,34 +161,32 @@ class RiemannianLora(Optimizer):
                 state['manifold'] = FixedRank(r=r)
 
             manifold = state['manifold']
-            point, grad_vec = self.get_deltas(A, B, manifold=manifold)
+            dot_A, dot_B = self.get_deltas(A, B, manifold=manifold)
+            grad_vec = [dot_A, dot_B]
 
-            momentum_vec = self.apply_momentum(
-                point=point, vec=grad_vec,
+            A = A.T
+            B = B.T
+
+            dot_A, dot_B = self.apply_momentum(
+                point=[A, B], vec=[dot_A, dot_B],
                 state=state,
                 manifold=manifold,
                 beta=beta[0],
             )
             
             dot_A, dot_B = self.apply_second_momentum(
-                point=point,
+                point = [A, B],
                 grad_vec=grad_vec,
-                momentum_vec=momentum_vec,
+                momentum_vec=[dot_A, dot_B],
                 state=state,
                 beta=beta,
                 manifold=manifold
             )
 
             new_A, new_B = manifold.retraction(
-                point=point,
-                tangent_vec=[-lr * dot_A, point[1] - lr * dot_B]
+                point=[A, B],
+                tangent_vec=[-lr * dot_A, B - lr * dot_B]
             )
-
-            A_zero = torch.zeros_like(new_A)
-            B_orth = torch.linalg.qr(new_B.T).Q.T
-
-            new_A = torch.cat([new_A, A_zero], dim=1)
-            new_B = torch.cat([new_B, B_orth], dim=0)
 
             group['params'][A_idx].copy_(new_A.T)
             group['params'][B_idx].copy_(new_B.T)

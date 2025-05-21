@@ -27,14 +27,13 @@ def set_layer(model, name, layer):
 
 
 class RSVD(TrainerCallback):
-    def __init__(self, model: PeftModel, target_rank: int, q: int = 0, is_riemannian: bool = False,  *args, **kwargs):
+    def __init__(self, model: PeftModel, target_rank: int, q: int = 0,  *args, **kwargs):
         super().__init__(*args, **kwargs)
 
         self.step_no = 0
         self.q = q
         self.model = model
         self.target_rank = target_rank
-        self.is_riemannian = is_riemannian
 
     def __str__(self):
         return f"RSVD(target_rank={self.target_rank}, q={self.q})"
@@ -43,32 +42,17 @@ class RSVD(TrainerCallback):
         return f"RSVD(target_rank={self.target_rank}, q={self.q})"
 
     @torch.no_grad()
-    def _to_riemannian(self, A, B) -> tuple:
-        A_zero = torch.zeros_like(A)
-        B_orth = torch.linalg.qr(B).Q
-
-        new_A = torch.cat([A, A_zero], dim=0)
-        new_B = torch.cat([B, B_orth], dim=1)
-
-        return new_A, new_B
-
-    @torch.no_grad()
     def set_new_lora(self, A, B, module: LoraLayer):
-        # A ~ (r, m), B ~ (n, r)
-
         active_adapter = module.active_adapter[0]
         lora_A: nn.Linear = module.lora_A[active_adapter]
         lora_B: nn.Linear = module.lora_B[active_adapter]
 
         in_features = lora_A.in_features
         out_features = lora_B.out_features
-        r = 2 * self.target_rank if self.is_riemannian else self.target_rank
+        r = self.target_rank
 
         new_lora_A = nn.Linear(in_features, r, bias=False, device=A.device)
         new_lora_B = nn.Linear(r, out_features, bias=False, device=B.device)
-
-        if self.is_riemannian:
-            A, B = self._to_riemannian(A, B)
 
         new_lora_A.weight.data.copy_(A)
         new_lora_B.weight.data.copy_(B)
