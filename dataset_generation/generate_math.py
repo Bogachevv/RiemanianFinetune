@@ -235,8 +235,8 @@ def main():
     parser.add_argument('output', help='Path to output dir')
     parser.add_argument(
         '-t', '--task', 
-        choices=['MATH', 'GSM8K'],
-        help='Load only one task. Tasks: MATH, GSM8K',
+        choices=['MATH', 'GSM8K', 'combination'],
+        help='Load only one task. Tasks: MATH, GSM8K, combination',
         required=True,
     )
 
@@ -245,8 +245,12 @@ def main():
     out_dir = args.output
     task_name = args.task
 
-    print(f"Loading {task_name}")
-    generate_task(config_pth=cfg_path, out_dir=out_dir, task_name=task_name)
+    if task_name == 'combination':
+        print(f"Loading combination of tasks")
+        generate_combination(config_pth=cfg_path, out_dir=out_dir)
+    else:
+        print(f"Loading {task_name}")
+        generate_task(config_pth=cfg_path, out_dir=out_dir, task_name=task_name)
 
 
 if __name__ == '__main__':
