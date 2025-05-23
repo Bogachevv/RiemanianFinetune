@@ -177,7 +177,7 @@ def drop_init_args(adapter_config) -> tuple[dict, dict]:
     '''
         :return tuple[dict, dict]: init_args, adapter_config
     '''
-    args_to_drop = ('init_strategy', 'freeze', 'init_seed', 'save_initialization_pth', 'split2zero', 'galora_normalize')
+    args_to_drop = ('init_strategy', 'freeze', 'init_seed', 'save_initialization_pth', 'split2zero', 'galora_normalize', 'galora_gamma')
     init_args = {}
 
     for arg in args_to_drop:
