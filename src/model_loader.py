@@ -108,7 +108,8 @@ def _get_peft_pretrained(config, model):
         print(f"{arg_name}={arg_val}")
 
     if init_args.get('galora_normalize', False):
-        galora_normalize(model_adapter)
+        gamma = init_args.get('galora_gamma', 16)
+        galora_normalize(model_adapter, gamma=gamma)
 
     if init_args.get('split2zero', False):
         split_to_zero(model_adapter, config.adapter_config.LoRA_config)

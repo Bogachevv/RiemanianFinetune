@@ -190,7 +190,7 @@ def drop_init_args(adapter_config) -> tuple[dict, dict]:
 
 
 @torch.no_grad()
-def _galora_normalize_layer(layer: LoraLayer, adapter_name: str = 'default', gamma: int = 16, compensation: bool = True):
+def _galora_normalize_layer(layer: LoraLayer, adapter_name: str = 'default', gamma: float = 16.0, compensation: bool = True):
     m = layer.base_layer.out_features
     n = layer.base_layer.in_features
 
@@ -202,18 +202,18 @@ def _galora_normalize_layer(layer: LoraLayer, adapter_name: str = 'default', gam
     else:
         const = 1.0
     
-    B = B * ((m ** 0.25 / gamma ** 0.5) * const)
-    A = A * (m ** 0.25 / gamma ** 0.5)
+    B = B * (((m ** 0.25) / (gamma ** 0.5)) * const)
+    A = A * ((m ** 0.25) / (gamma ** 0.5))
 
     layer.lora_A[adapter_name].weight.copy_(A)
     layer.lora_B[adapter_name].weight.copy_(B)
 
 
 @torch.no_grad()
-def galora_normalize(model, adapter_name: str = 'default', gamma: int = 16, compensation: bool = True):
+def galora_normalize(model, adapter_name: str = 'default', gamma: float = 16.0, compensation: bool = True):
     for name, layer in model.named_modules():
         if not isinstance(layer, LoraLayer):
             continue
 
-        print(f"Scaling layer {name}")
+        print(f"Scaling layer {name} with {gamma=} and {compensation=}")
         _galora_normalize_layer(layer, adapter_name, gamma, compensation)
