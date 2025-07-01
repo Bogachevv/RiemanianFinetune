@@ -218,3 +218,131 @@ class RiemannianSGD(RiemannianLora):
         # does nothing
 
         return momentum_vec
+
+
+class RiemannianLora(Optimizer):
+    def __init__(self, params, **defaults):
+        
+        lr = defaults.get('lr', 0.001)
+        betas = defaults.get('betas', [0.9, 0.999])
+        super().__init__(params, {'lr' : lr, 'betas': betas})
+
+    @torch.no_grad()
+    def get_deltas(self, A, B, manifold: FixedRank) -> tuple[list, list]:
+        # A = (A_l, 0)
+        # B = (B, B_r)
+        
+        dot_A = A.grad.T  # (m, 2*r)
+        dot_B = B.grad.T  # (2*r, n)
+
+        r = manifold.r
+        dot_A = dot_A[:, r:]
+        dot_B = dot_B[:r, :]
+        
+        A = A.T[:, :r]
+        B = B.T[:r, :]
+        point = [A, B]
+        
+        vec = manifold.euclidian_to_reimanian(
+            point=point,
+            vec=[dot_A, dot_B]
+        )
+
+        return point, vec
+
+    @torch.no_grad()
+    def apply_momentum(self, point: list, vec: list, state: dict, manifold: FixedRank, beta: float) -> list:
+        
+        if 'momentum' not in state:
+            state['momentum'] = vec[0] * (1-beta), vec[1] * (1-beta)
+            state['prev_point'] = point
+            
+            return vec
+        
+        m_vec = manifold.transport(
+            point_X=state['prev_point'], # source tangent space
+            point_Y=point,               # destination tangent space
+            vec_X=state['momentum']      # momentum vector from source tangent space
+        )
+        # dot_A = beta * m_vec[0] + (1 - beta) * vec[0]
+        # dot_B = beta * m_vec[1] + (1 - beta) * vec[1]
+
+        dot_A = beta * m_vec[0] + vec[0]
+        dot_B = beta * m_vec[1] + vec[1]
+
+
+        state['prev_point'] = point
+        state['momentum'] = [dot_A, dot_B]
+
+        return dot_A, dot_B
+
+    def apply_muon(self, point: list, momentum: list, manifold: FixedRank) -> list:
+        # \xi = left @ right.T
+        left, right = manifold.embedding(point, momentum, ambient=False)
+        # print(f"{left.shape=}\t{right.shape=}", end='\t')
+
+        Q_l, R_l = torch.linalg.qr(left)
+        Q_r, R_r = torch.linalg.qr(right.T)
+        T = R_l @ R_r.T # (2r, 2r)
+        U, S, Vt = torch.linalg.svd(T, driver=svd_driver)
+        
+        A_part = Q_l @ U
+        B_part = Vt @ Q_r.T
+        # print(f"{A_part.shape=}\t{B_part.shape=}", end='\t')
+
+        U_l, _ = point
+        _, Vt_r = manifold.to_right(point)
+
+        dot_U = (A_part - U_l @ (U_l.T @ A_part)) @ (B_part @ Vt_r.T)
+        dot_V = (U_l.T @ A_part) @ B_part
+        # print(f"{dot_U.shape=}\t{dot_V.shape=}", end='\n')
+
+        return [dot_U, dot_V]
+
+    @torch.no_grad()
+    def step(self, closure=None):
+        for group_idx, group in enumerate(self.param_groups):
+            A_idx = group['param_names'].index('lora_A.weight')
+            B_idx = group['param_names'].index('lora_B.weight')
+            
+            A = group['params'][A_idx]  ## is orhogonal
+            B = group['params'][B_idx]
+            r = A.shape[0] // 2
+
+            lr = group['lr']
+            beta = group['betas']
+            
+            state = self.state[A]
+            if len(state) == 0:
+                state['step'] = 0
+                state['manifold'] = FixedRank(r=r)
+
+            manifold = state['manifold']
+            point, grad_vec = self.get_deltas(A, B, manifold=manifold)
+
+            momentum_vec = self.apply_momentum(
+                point=point, vec=grad_vec,
+                state=state,
+                manifold=manifold,
+                beta=beta[0],
+            )
+            
+            dot_A, dot_B = self.apply_muon(
+                point=point, momentum=momentum_vec,
+                manifold=manifold
+            )
+
+            new_A, new_B = manifold.retraction(
+                point=point,
+                tangent_vec=[-lr * dot_A, point[1] - lr * dot_B]
+            )
+
+            A_zero = torch.zeros_like(new_A)
+            B_orth = torch.linalg.qr(new_B.T).Q.T
+
+            new_A = torch.cat([new_A, A_zero], dim=1)
+            new_B = torch.cat([new_B, B_orth], dim=0)
+
+            group['params'][A_idx].copy_(new_A.T)
+            group['params'][B_idx].copy_(new_B.T)
+            state['step'] += 1
