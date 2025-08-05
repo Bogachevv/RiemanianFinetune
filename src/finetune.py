@@ -170,7 +170,9 @@ def get_trainer(config, model, tokenizer, train_dataset, val_dataset):
             range(config.val_ds_size)
         )
         
-    response_template = '<|start_header_id|>assistant<|end_header_id|>'
+    # response_template = '<|start_header_id|>assistant<|end_header_id|>'
+    response_template = config.get('response_template', '<|start_header_id|>assistant<|end_header_id|>')
+
     print(f"WARNING: Collator response_template is fixed to {response_template}")
     collator = DataCollatorForCompletionOnlyLM(response_template, tokenizer=tokenizer)
 
@@ -211,7 +213,9 @@ def get_initialization_trainer(config, model, tokenizer, train_dataset, val_data
     batch_size = init_config['batch_size']
     is_riemannian = init_config['is_riemannian']
 
-    response_template = '<|start_header_id|>assistant<|end_header_id|>'
+    # response_template = '<|start_header_id|>assistant<|end_header_id|>'
+    response_template = config.get('response_template', '<|start_header_id|>assistant<|end_header_id|>')
+    
     print(f"WARNING: Collator response_template is fixed to {response_template}")
     collator = DataCollatorForCompletionOnlyLM(response_template, tokenizer=tokenizer)
 
