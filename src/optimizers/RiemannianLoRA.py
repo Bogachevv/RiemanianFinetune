@@ -4,8 +4,9 @@ import torch.nn as nn
 
 
 class FixedRank:
-    def __init__(self, r: int):
+    def __init__(self, r: int, svd_driver: str = None):
         self.r = r
+        self.svd_driver = svd_driver
 
         """
         point = A @ B ~ (A, B) 
@@ -26,7 +27,7 @@ class FixedRank:
         Q_r, R_r = torch.linalg.qr(B_part.T)
         T = R_l @ R_r.T # (r, r)
 
-        U, S, Vt = torch.linalg.svd(T)
+        U, S, Vt = torch.linalg.svd(T, driver=self.svd_driver)
         U = U[:, :self.r]
         S = S[:self.r]
         Vt = Vt[:self.r, :]
@@ -220,12 +221,14 @@ class RiemannianSGD(RiemannianLora):
         return momentum_vec
 
 
-class RiemannianLora(Optimizer):
+class Riemannion(Optimizer):
     def __init__(self, params, **defaults):
         
         lr = defaults.get('lr', 0.001)
-        betas = defaults.get('betas', [0.9, 0.999])
-        super().__init__(params, {'lr' : lr, 'betas': betas})
+        momentum = defaults.get('momentum', 0.0)
+        super().__init__(params, {'lr' : lr, 'momentum': momentum})
+
+        self.svd_driver = None
 
     @torch.no_grad()
     def get_deltas(self, A, B, manifold: FixedRank) -> tuple[list, list]:
@@ -284,7 +287,7 @@ class RiemannianLora(Optimizer):
         Q_l, R_l = torch.linalg.qr(left)
         Q_r, R_r = torch.linalg.qr(right.T)
         T = R_l @ R_r.T # (2r, 2r)
-        U, S, Vt = torch.linalg.svd(T, driver=svd_driver)
+        U, S, Vt = torch.linalg.svd(T, driver=self.svd_driver)
         
         A_part = Q_l @ U
         B_part = Vt @ Q_r.T
@@ -310,7 +313,7 @@ class RiemannianLora(Optimizer):
             r = A.shape[0] // 2
 
             lr = group['lr']
-            beta = group['betas']
+            beta = group['momentum']
             
             state = self.state[A]
             if len(state) == 0:
@@ -324,7 +327,7 @@ class RiemannianLora(Optimizer):
                 point=point, vec=grad_vec,
                 state=state,
                 manifold=manifold,
-                beta=beta[0],
+                beta=beta,
             )
             
             dot_A, dot_B = self.apply_muon(

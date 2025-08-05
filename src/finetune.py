@@ -16,7 +16,7 @@ import peft.tuners
 import peft.tuners.lora
 from peft.tuners.lora import LoraLayer
 
-from RiemannianLoRA import RiemannianLora, RiemannianSGD
+from RiemannianLoRA import RiemannianLora, RiemannianSGD, Riemannion
 from PseudoAdaGrad import PseudoAdaGrad
 from NoOptimizer import NoOptimizer
 from LoraQR import LoraQR
@@ -96,6 +96,13 @@ def get_Riemannian_SGD(optimizer_config: dict, model) -> tuple[torch.optim.Optim
     return RiemannianSGD, optim_kwargs
 
 
+def get_Riemannion(optimizer_config: dict, model) -> tuple[torch.optim.Optimizer, dict]:
+    _, optim_kwargs = get_Riemannian_LoRA(optimizer_config, model)
+
+    return Riemannion, optim_kwargs
+
+
+
 def get_pseudo_adagrad(optimizer_config: dict, model) -> tuple[torch.optim.Optimizer, dict]:
     param_groups = []
     adapter_name = 'default'
@@ -126,6 +133,7 @@ def get_optimizer_cls_and_kwargs(config, model) -> Optional[tuple[torch.optim.Op
         'LoRA_RITE': get_LoRA_RITE,
         'LoRA_Riemanian': get_Riemannian_LoRA,
         'SGD_Riemannian': get_Riemannian_SGD,
+        'Riemannion': get_Riemannion,
         'PseudoAdaGrad': get_pseudo_adagrad,
     }
 
