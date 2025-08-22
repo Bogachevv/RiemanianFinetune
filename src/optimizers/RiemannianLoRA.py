@@ -1,3 +1,5 @@
+import math
+
 import torch
 from torch.optim import Optimizer
 import torch.nn as nn
@@ -253,11 +255,18 @@ class Riemannion(Optimizer):
 
         return point, vec
 
+    def adjust_lr_for_muon(self, lr, param_shape):
+        A, B = param_shape[:2]
+        # We adjust the learning rate and weight decay based on the size of the parameter matrix
+        # as describted in the paper
+        adjusted_ratio = 0.2 * math.sqrt(max(A, B))
+        adjusted_lr = lr * adjusted_ratio
+        return adjusted_lr
+
     @torch.no_grad()
     def apply_momentum(self, point: list, vec: list, state: dict, manifold: FixedRank, beta: float) -> list:
-        
         if 'momentum' not in state:
-            state['momentum'] = vec[0] * (1-beta), vec[1] * (1-beta)
+            state['momentum'] = vec[0], vec[1]
             state['prev_point'] = point
             
             return vec
@@ -315,6 +324,8 @@ class Riemannion(Optimizer):
             lr = group['lr']
             beta = group['momentum']
             
+            lr = self.adjust_lr_for_muon(lr, param_shape=(B.shape[0], A.shape[1]))
+
             state = self.state[A]
             if len(state) == 0:
                 state['step'] = 0
