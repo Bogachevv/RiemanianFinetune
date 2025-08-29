@@ -228,8 +228,11 @@ class Riemannion(Optimizer):
         
         lr = defaults.get('lr', 0.001)
         momentum = defaults.get('momentum', 0.0)
-        super().__init__(params, {'lr' : lr, 'momentum': momentum})
+        nesterov = defaults.get('nesterov', False)
+        super().__init__(params, {'lr' : lr, 'momentum': momentum, 'nesterov': nesterov})
 
+        print(f"Nesterov momentum: {nesterov=}")
+        
         self.svd_driver = None
 
     @torch.no_grad()
@@ -264,7 +267,7 @@ class Riemannion(Optimizer):
         return adjusted_lr
 
     @torch.no_grad()
-    def apply_momentum(self, point: list, vec: list, state: dict, manifold: FixedRank, beta: float) -> list:
+    def apply_momentum(self, point: list, vec: list, state: dict, manifold: FixedRank, beta: float, nesterov: bool) -> list:
         if 'momentum' not in state:
             state['momentum'] = vec[0], vec[1]
             state['prev_point'] = point
@@ -282,9 +285,12 @@ class Riemannion(Optimizer):
         dot_A = beta * m_vec[0] + vec[0]
         dot_B = beta * m_vec[1] + vec[1]
 
-
         state['prev_point'] = point
         state['momentum'] = [dot_A, dot_B]
+
+        if nesterov:
+            dot_A = beta * m_vec[0] + vec[0]
+            dot_B = beta * m_vec[1] + vec[1]
 
         return dot_A, dot_B
 
@@ -323,6 +329,7 @@ class Riemannion(Optimizer):
 
             lr = group['lr']
             beta = group['momentum']
+            nesterov = group['nesterov']
             
             lr = self.adjust_lr_for_muon(lr, param_shape=(B.shape[0], A.shape[1]))
 
@@ -339,6 +346,7 @@ class Riemannion(Optimizer):
                 state=state,
                 manifold=manifold,
                 beta=beta,
+                nesterov=nesterov,
             )
             
             dot_A, dot_B = self.apply_muon(
