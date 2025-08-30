@@ -229,9 +229,10 @@ class Riemannion(Optimizer):
         lr = defaults.get('lr', 0.001)
         momentum = defaults.get('momentum', 0.0)
         nesterov = defaults.get('nesterov', False)
-        super().__init__(params, {'lr' : lr, 'momentum': momentum, 'nesterov': nesterov})
+        weight_decay = defaults.get('weight_decay', 0.0)
+        super().__init__(params, {'lr' : lr, 'momentum': momentum, 'nesterov': nesterov, 'weight_decay': weight_decay})
 
-        print(f"Nesterov momentum: {nesterov=}")
+        print(f"Riemannion params:\n\t{nesterov=}\n\t{lr=}\n\t{momentum=}\n\t{weight_decay=}")
         
         self.svd_driver = None
 
@@ -317,6 +318,17 @@ class Riemannion(Optimizer):
 
         return [dot_U, dot_V]
 
+    def apply_weight_decay(self, point: list, vec: list, weight_decay: float) -> list:
+        # grad L_wd = grad L + wd * W
+        # grad L = A_l B_dot.T + A_dot B_r.T
+        # W = A_l B.T + 0 B_r
+        # grad L_wd = A_l (B_dot + wd * B).T + A_dot B_r.T
+        
+        return [
+            vec[0], # new dot_A
+            vec[1] + weight_decay * point[1], # new dot_B
+        ]
+
     @torch.no_grad()
     def step(self, closure=None):
         for group_idx, group in enumerate(self.param_groups):
@@ -330,6 +342,7 @@ class Riemannion(Optimizer):
             lr = group['lr']
             beta = group['momentum']
             nesterov = group['nesterov']
+            weight_decay = group['weight_decay']
             
             lr = self.adjust_lr_for_muon(lr, param_shape=(B.shape[0], A.shape[1]))
 
@@ -352,6 +365,12 @@ class Riemannion(Optimizer):
             dot_A, dot_B = self.apply_muon(
                 point=point, momentum=momentum_vec,
                 manifold=manifold
+            )
+
+            dot_A, dot_B = self.apply_weight_decay(
+                point=point,
+                vec=[dot_A, dot_B],
+                weight_decay=weight_decay,
             )
 
             new_A, new_B = manifold.retraction(
