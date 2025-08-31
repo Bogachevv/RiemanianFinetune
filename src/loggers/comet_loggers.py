@@ -67,8 +67,8 @@ class LoRACometLogger(CometCallback):
             gradients[f'grad_{log_name}'] = grad_norm
             weights[f'weight_{log_name}'] = weight_norm
 
-        CUR_EXP.log_metrics(gradients, global_step)
-        CUR_EXP.log_metrics(weights, global_step)
+        CUR_EXP.log_metrics(gradients, step=global_step)
+        CUR_EXP.log_metrics(weights, step=global_step)
 
 
 class RiemannianLoRACometLogger(CometCallback):
@@ -134,7 +134,7 @@ class RiemannianLoRACometLogger(CometCallback):
         A_weight_res = torch.linalg.norm(A_weight.T @ A_weight - r_eye).item()
         B_compl_res  = torch.linalg.norm(B_compl @ B_compl.T - r_eye).item()
         A_compl_res  = torch.linalg.norm(A_compl).item()
-        B_weight_res = torch.linalg.norm(B_qr @ B_qr.T - B_compl @ B_compl.T)
+        B_weight_res = torch.linalg.norm(B_qr @ B_qr.T - B_compl @ B_compl.T).item()
 
         return A_weight_res, B_weight_res, A_compl_res, B_compl_res
 
@@ -193,13 +193,13 @@ class RiemannianLoRACometLogger(CometCallback):
             dot_A_norms[f'grad_lora_A/{log_name}'] = torch.linalg.norm(dot_A).item()
             dot_B_norms[f'grad_lora_B/{log_name}'] = torch.linalg.norm(dot_B).item()
 
-        CUR_EXP.log_metrics(A_norms, global_step)
-        CUR_EXP.log_metrics(B_norms, global_step)
-        CUR_EXP.log_metrics(dot_A_norms, global_step)
-        CUR_EXP.log_metrics(dot_B_norms, global_step)
+        CUR_EXP.log_metrics(A_norms, step=global_step)
+        CUR_EXP.log_metrics(B_norms, step=global_step)
+        CUR_EXP.log_metrics(dot_A_norms, step=global_step)
+        CUR_EXP.log_metrics(dot_B_norms, step=global_step)
 
         if self.consistency_check:
-            CUR_EXP.log_metrics(A_weight_res_dict, global_step)
-            CUR_EXP.log_metrics(B_weight_res_dict, global_step)
-            CUR_EXP.log_metrics(A_compl_res_dict, global_step)
-            CUR_EXP.log_metrics(B_compl_res_dict, global_step)
+            CUR_EXP.log_metrics(A_weight_res_dict, step=global_step)
+            CUR_EXP.log_metrics(B_weight_res_dict, step=global_step)
+            CUR_EXP.log_metrics(A_compl_res_dict, step=global_step)
+            CUR_EXP.log_metrics(B_compl_res_dict, step=global_step)
