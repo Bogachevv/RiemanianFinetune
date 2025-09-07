@@ -259,11 +259,16 @@ class Riemannion(Optimizer):
 
         return point, vec
 
-    def adjust_lr_for_muon(self, lr, param_shape):
-        A, B = param_shape[:2]
+    def adjust_lr_for_muon(self, lr, m_shape: int, n_shape: int, r_shape: int):
         # We adjust the learning rate and weight decay based on the size of the parameter matrix
         # as describted in the paper
-        adjusted_ratio = 0.2 * math.sqrt(max(A, B))
+
+        # RMS(UV^T) = r / mn
+        # scale = const * sqrt(mn / r)
+        # RMS(scale * UV^T) = const ** 2
+
+        unifying_constant = 0.2  # allows using a common lr for muon and adam
+        adjusted_ratio = unifying_constant * math.sqrt(m_shape * n_shape / r_shape)
         adjusted_lr = lr * adjusted_ratio
         return adjusted_lr
 
@@ -344,7 +349,7 @@ class Riemannion(Optimizer):
             nesterov = group['nesterov']
             weight_decay = group['weight_decay']
             
-            lr = self.adjust_lr_for_muon(lr, param_shape=(B.shape[0], A.shape[1]))
+            lr = self.adjust_lr_for_muon(lr, m_shape=B.shape[0], n_shape=A.shape[1], r_shape=r)
 
             state = self.state[A]
             if len(state) == 0:
