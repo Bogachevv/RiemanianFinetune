@@ -229,10 +229,11 @@ class Riemannion(Optimizer):
         lr = defaults.get('lr', 0.001)
         momentum = defaults.get('momentum', 0.0)
         nesterov = defaults.get('nesterov', False)
+        nuclear_scale = defaults.get('nuclear_scale', False)
         weight_decay = defaults.get('weight_decay', 0.0)
-        super().__init__(params, {'lr' : lr, 'momentum': momentum, 'nesterov': nesterov, 'weight_decay': weight_decay})
+        super().__init__(params, {'lr' : lr, 'momentum': momentum, 'nesterov': nesterov, 'nuclear_scale': nuclear_scale, 'weight_decay': weight_decay})
 
-        print(f"Riemannion params:\n\t{nesterov=}\n\t{lr=}\n\t{momentum=}\n\t{weight_decay=}")
+        print(f"Riemannion params:\n\t{nesterov=}\n\t{nuclear_scale=}\n\t{lr=}\n\t{momentum=}\n\t{weight_decay=}")
         
         self.svd_driver = None
 
@@ -259,7 +260,11 @@ class Riemannion(Optimizer):
 
         return point, vec
 
-    def adjust_lr_for_muon(self, lr, m_shape: int, n_shape: int, r_shape: int):
+    def adjust_lr_for_muon(self, lr, m_shape: int, n_shape: int, r_shape: int, nuclear_scale: bool = False):
+        if nuclear_scale:
+            # scaling lr by nuclear norm of momentum in .apply_muon()
+            return lr
+
         # We adjust the learning rate and weight decay based on the size of the parameter matrix
         # as describted in the paper
 
@@ -300,7 +305,7 @@ class Riemannion(Optimizer):
 
         return dot_A, dot_B
 
-    def apply_muon(self, point: list, momentum: list, manifold: FixedRank) -> list:
+    def apply_muon(self, point: list, momentum: list, manifold: FixedRank, nuclear_scale: bool = False) -> list:
         # \xi = left @ right.T
         left, right = manifold.embedding(point, momentum, ambient=False)
         # print(f"{left.shape=}\t{right.shape=}", end='\t')
@@ -320,6 +325,12 @@ class Riemannion(Optimizer):
         dot_U = (A_part - U_l @ (U_l.T @ A_part)) @ (B_part @ Vt_r.T)
         dot_V = (U_l.T @ A_part) @ B_part
         # print(f"{dot_U.shape=}\t{dot_V.shape=}", end='\n')
+
+        if nuclear_scale:
+            scale = S.sum()  # nuclear norm of momentum
+
+            dot_U.mul_(scale)
+            dot_V.mul_(scale)
 
         return [dot_U, dot_V]
 
@@ -347,9 +358,10 @@ class Riemannion(Optimizer):
             lr = group['lr']
             beta = group['momentum']
             nesterov = group['nesterov']
+            nuclear_scale = group['nuclear_scale']
             weight_decay = group['weight_decay']
             
-            lr = self.adjust_lr_for_muon(lr, m_shape=B.shape[0], n_shape=A.shape[1], r_shape=r)
+            lr = self.adjust_lr_for_muon(lr, m_shape=B.shape[0], n_shape=A.shape[1], r_shape=r, nuclear_scale=nuclear_scale)
 
             state = self.state[A]
             if len(state) == 0:
@@ -369,7 +381,8 @@ class Riemannion(Optimizer):
             
             dot_A, dot_B = self.apply_muon(
                 point=point, momentum=momentum_vec,
-                manifold=manifold
+                manifold=manifold,
+                nuclear_scale=nuclear_scale,
             )
 
             dot_A, dot_B = self.apply_weight_decay(
