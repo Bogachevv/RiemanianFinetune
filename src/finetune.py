@@ -4,7 +4,7 @@ import torch.nn.functional as F
 
 import transformers
 from trl import SFTConfig, SFTTrainer, DataCollatorForCompletionOnlyLM
-from loggers.loggers import load_lora_logger, load_riemannianlora_logger
+from loggers import load_lora_logger, load_riemannianlora_logger
 
 import wandb
 from omegaconf import OmegaConf
