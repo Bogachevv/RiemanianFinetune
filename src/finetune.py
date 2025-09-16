@@ -20,6 +20,7 @@ from RiemannianLoRA import RiemannianLora, RiemannianSGD, Riemannion
 from PseudoAdaGrad import PseudoAdaGrad
 from NoOptimizer import NoOptimizer
 from LoraQR import LoraQR
+from Muon import Muon
 from optimal_projection import RSVD
 
 
@@ -127,6 +128,13 @@ def get_pseudo_adagrad(optimizer_config: dict, model) -> tuple[torch.optim.Optim
     return PseudoAdaGrad, optim_kwargs
 
 
+def get_muon(optimizer_config: dict, model) -> tuple[torch.optim.Optimizer, dict]:
+    optim_kwargs = optimizer_config.copy()
+    optim_kwargs['muon_params'] = model.parameters()
+
+    return Muon, optim_kwargs
+
+
 def get_optimizer_cls_and_kwargs(config, model) -> Optional[tuple[torch.optim.Optimizer, dict]]:
     name2optim = {
         'LoRA_plus': get_LoRA_plus,
@@ -135,6 +143,7 @@ def get_optimizer_cls_and_kwargs(config, model) -> Optional[tuple[torch.optim.Op
         'SGD_Riemannian': get_Riemannian_SGD,
         'Riemannion': get_Riemannion,
         'PseudoAdaGrad': get_pseudo_adagrad,
+        'Muon': get_muon,
     }
 
     optimizer_config = config.get('optimizer_config', None)
