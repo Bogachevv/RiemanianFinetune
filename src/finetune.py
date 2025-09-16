@@ -130,7 +130,7 @@ def get_pseudo_adagrad(optimizer_config: dict, model) -> tuple[torch.optim.Optim
 
 def get_muon(optimizer_config: dict, model) -> tuple[torch.optim.Optimizer, dict]:
     optim_kwargs = optimizer_config.copy()
-    optim_kwargs['muon_params'] = model.parameters()
+    optim_kwargs['muon_params'] = (p for p in model.parameters() if p.requires_grad == True)
 
     return Muon, optim_kwargs
 

@@ -64,9 +64,10 @@ class Muon(torch.optim.Optimizer):
 
     def __init__(
         self,
+        params,
+        muon_params=None,
         lr=1e-3,
         wd=0.1,
-        muon_params=None,
         momentum=0.95,
         nesterov=True,
         ns_steps=5,
@@ -85,9 +86,12 @@ class Muon(torch.optim.Optimizer):
             adamw_eps=adamw_eps,
         )
 
-        params = list(muon_params)
+        print(f"Muon params:\n\t{nesterov=}\n\t{lr=}\n\t{momentum=}\n\t{wd=}\n\t{ns_steps=}")
+
+        muon_params = list(muon_params)
         adamw_params = list(adamw_params) if adamw_params is not None else []
-        params.extend(adamw_params)
+        params = muon_params + adamw_params
+        
         super().__init__(params, defaults)
         # Sort parameters into those for which we will use Muon, and those for which we will not
         for p in muon_params:
