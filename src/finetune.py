@@ -21,6 +21,7 @@ from PseudoAdaGrad import PseudoAdaGrad
 from NoOptimizer import NoOptimizer
 from LoraQR import LoraQR
 from Muon import Muon
+from LoRADoneRite import LoRARite
 from optimal_projection import RSVD
 
 
@@ -133,6 +134,26 @@ def get_muon(optimizer_config: dict, model) -> tuple[torch.optim.Optimizer, dict
     optim_kwargs['muon_params'] = (p for p in model.parameters() if p.requires_grad == True)
 
     return Muon, optim_kwargs
+
+
+def get_done_rite(optimizer_config: dict, model) -> tuple[torch.optim.Optimizer, dict]:
+    params = []
+    adapter_name = 'default'
+
+    for name, layer in model.named_modules():
+        if not isinstance(layer, LoraLayer):
+            continue
+
+        lora_A = layer.lora_A[adapter_name].weight
+        lora_B = layer.lora_B[adapter_name].weight
+
+        params.append(lora_A)
+        params.append(lora_B)
+    
+    optim_kwargs = optimizer_config.copy()
+    optim_kwargs['params'] = params
+
+    return LoRARite, optim_kwargs
 
 
 def get_optimizer_cls_and_kwargs(config, model) -> Optional[tuple[torch.optim.Optimizer, dict]]:
