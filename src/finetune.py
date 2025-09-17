@@ -56,14 +56,6 @@ def get_LoRA_plus(optimizer_config, model) -> tuple[torch.optim.Optimizer, dict]
     return optimizer, optim_kwargs
 
 
-def get_LoRA_RITE(optimizer_config, model) -> tuple[torch.optim.Optimizer, dict]:
-    """
-    :return: optimizer_cls_and_kwargs for Trainer
-    """
-
-    raise NotImplementedError()
-
-
 def get_Riemannian_LoRA(optimizer_config: dict, model) -> tuple[torch.optim.Optimizer, dict]:
     """
     :return: optimizer_cls_and_kwargs for Trainer
@@ -136,7 +128,7 @@ def get_muon(optimizer_config: dict, model) -> tuple[torch.optim.Optimizer, dict
     return Muon, optim_kwargs
 
 
-def get_done_rite(optimizer_config: dict, model) -> tuple[torch.optim.Optimizer, dict]:
+def get_LoRA_RITE(optimizer_config: dict, model) -> tuple[torch.optim.Optimizer, dict]:
     params = []
     adapter_name = 'default'
 
