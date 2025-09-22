@@ -22,6 +22,7 @@ from NoOptimizer import NoOptimizer
 from LoraQR import LoraQR
 from Muon import Muon
 from LoRADoneRite import LoRARite
+from RPreconditioned import RPrecAdamW
 from optimal_projection import RSVD
 
 
@@ -148,6 +149,26 @@ def get_LoRA_RITE(optimizer_config: dict, model) -> tuple[torch.optim.Optimizer,
     return LoRARite, optim_kwargs
 
 
+def get_RPrecAdamW(optimizer_config: dict, model) -> tuple[torch.optim.Optimizer, dict]:
+    params = []
+    adapter_name = 'default'
+
+    for name, layer in model.named_modules():
+        if not isinstance(layer, LoraLayer):
+            continue
+
+        lora_A = layer.lora_A[adapter_name].weight
+        lora_B = layer.lora_B[adapter_name].weight
+
+        params.append(lora_A)
+        params.append(lora_B)
+    
+    optim_kwargs = optimizer_config.copy()
+    optim_kwargs['params'] = params
+
+    return RPrecAdamW, optim_kwargs
+
+
 def get_optimizer_cls_and_kwargs(config, model) -> Optional[tuple[torch.optim.Optimizer, dict]]:
     name2optim = {
         'LoRA_plus': get_LoRA_plus,
@@ -157,6 +178,7 @@ def get_optimizer_cls_and_kwargs(config, model) -> Optional[tuple[torch.optim.Op
         'Riemannion': get_Riemannion,
         'PseudoAdaGrad': get_pseudo_adagrad,
         'Muon': get_muon,
+        'RPrecAdamW': get_RPrecAdamW,
     }
 
     optimizer_config = config.get('optimizer_config', None)
