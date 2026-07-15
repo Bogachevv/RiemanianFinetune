@@ -25,7 +25,9 @@ uv sync
 
 The examples use the gated
 [`meta-llama/Meta-Llama-3-8B-Instruct`](https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct)
-checkpoint. Request access on Hugging Face and authenticate locally:
+and
+[`meta-llama/Llama-3.2-1B-Instruct`](https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct)
+checkpoints. Request access on Hugging Face and authenticate locally:
 
 ```bash
 uv run hf auth login
@@ -48,18 +50,25 @@ uv run python dataset_generation/generate_common_reasoning.py \
 Then run either of the rank-32 configurations:
 
 ```bash
-./examples/riemannion/run.sh
+./examples/llama-3-8b/riemannion/run.sh
 ```
 
 ```bash
-./examples/lora/run.sh
+./examples/llama-3-8b/lora/run.sh
 ```
 
 Both examples execute `FINETUNE` followed by `INFERENCE`, save the adapter and
 trainer checkpoints under `artifacts/examples/`, and write test predictions as
 Parquet. External experiment tracking is disabled in the example configs.
 See [`examples/README.md`](examples/README.md) for the exact outputs and the
-equivalent CLI commands.
+equivalent CLI commands, including lower-scale Llama 3.2 1B runs.
+
+For a lower-scale run, use the Llama 3.2 1B examples:
+
+```bash
+./examples/llama-3.2-1b/lora/run.sh
+./examples/llama-3.2-1b/riemannion/run.sh
+```
 
 ### Rank convention
 
@@ -67,6 +76,8 @@ The LoRA example uses `LoRA_config.r: 32`. Riemannion represents a rank-`r`
 manifold point and its tangent direction using doubled factors, so its PEFT
 configuration stores `LoRA_config.r: 64` for an **effective adapter rank of
 32**. The doubled value is an implementation detail, not a rank mismatch.
+The Llama 3.2 1B examples use effective rank 16: stored rank 16 for LoRA and
+stored rank 32 for Riemannion.
 
 ## Repository layout
 

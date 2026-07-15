@@ -1,0 +1,81 @@
+model_name: meta-llama/Llama-3.2-1B-Instruct
+exp_name: examples/llama-3.2-1b
+run_name: lora-r16
+base_dir: ./artifacts/${exp_name}/${run_name}
+tasks:
+  - FINETUNE
+  - INFERENCE
+
+dataset_path: ./datasets/common_reasoning
+max_length: 768
+fp16: false
+bf16: true
+num_ths: 3
+loader_config:
+  num_proc: ${num_ths}
+tokenizer_config:
+  padding_side: left
+
+report_to: none
+detailed_lora_logs: false
+detailed_riemannian_logs: false
+
+adapter_config:
+  peft_pretrained: false
+  peft_is_trainable: true
+  peft_pretrained_path: ${base_dir}/adapter
+  ft_strategy: LoRA
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - up_proj
+    - down_proj
+    - gate_proj
+  LoRA_config:
+    r: 16
+    lora_alpha: ${eval:2*${adapter_config.LoRA_config.r}}
+    lora_dropout: 0.05
+    target_modules: ${adapter_config.target_modules}
+    init_strategy: orthogonal_A
+    freeze: null
+    init_seed: 23654
+    save_initialization_pth: ${base_dir}/initialization
+
+evaluation_config:
+  num_splits: 10
+  max_new_tokens: 4
+  batch_size: 8
+  empty_cache: true
+  dump_path: ${base_dir}/predictions_task-{0}.parquet
+
+trainer_config:
+  run_name: ${exp_name}/${run_name}
+  output_dir: ${base_dir}/checkpoints
+  max_seq_length: ${max_length}
+  dataset_text_field: text
+  fp16: ${fp16}
+  bf16: ${bf16}
+  full_determinism: false
+  per_device_train_batch_size: 16
+  per_device_eval_batch_size: 16
+  gradient_accumulation_steps: 4
+  lr_scheduler_type: linear
+  warmup_ratio: 0.1
+  num_train_epochs: 2
+  learning_rate: 0.0002
+  weight_decay: 0.01
+  dataloader_num_workers: ${num_ths}
+  dataset_num_proc: ${num_ths}
+  eval_strategy: steps
+  eval_steps: 128
+  logging_steps: 16
+  load_best_model_at_end: true
+  seed: 23654
+  data_seed: 23654
+  report_to: none
+  disable_tqdm: false
+  save_strategy: steps
+  save_steps: 128
+  save_total_limit: 4
