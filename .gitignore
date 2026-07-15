@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+
+# IDE and OS
+.idea/
+.vscode/
+.DS_Store
+
+# Local data and experiment products
+datasets/
+artifacts/
+output/
+outputs/
+debug/
+checkpoints/
+*.safetensors
+*.bin
+*.parquet
+
+# Materialized experiment grids (base_config.yml + params.json are canonical)
+runs/**/config_*.yaml
+runs/**/initialization/
+runs/**/finetuned_model*/
+benchmarks/**/config_*.yaml
+benchmarks/**/results*.txt
+
+# Keep only curated notebooks under examples/
+*.ipynb
+!examples/*.ipynb
+!examples/**/*.ipynb

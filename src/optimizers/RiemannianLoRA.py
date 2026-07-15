@@ -10,13 +10,10 @@ class FixedRank:
         self.r = r
         self.svd_driver = svd_driver
 
-        """
-        point = A @ B ~ (A, B) 
-        A \in St(m, r), left orthogonalization
-        
-        vec = A_l @ dot_B + dot_A @ B_r
-        A_l \in St(m, r), B_r \in St(n, r) 
-        """
+        # point = A @ B ~ (A, B), with A in St(m, r) (left
+        # orthogonalization). A tangent vector is represented as
+        # A_l @ dot_B + dot_A @ B_r, where A_l and B_r have orthonormal
+        # columns/rows respectively.
         
     def norm2(self, point, vec):
         dot_A, dot_B = vec

@@ -1,0 +1,45 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper below."
+title: "Riemannion"
+type: software
+license: MIT
+version: 1.0.0
+date-released: 2025-07-16
+url: "https://github.com/Bogachevv/RiemanianFinetune"
+repository-code: "https://github.com/Bogachevv/RiemanianFinetune"
+authors:
+  - family-names: Bogachev
+    given-names: Vladimir
+  - family-names: Aletov
+    given-names: Vladimir
+  - family-names: Molozhavenko
+    given-names: Alexander
+  - family-names: Bobkov
+    given-names: Denis
+  - family-names: Soboleva
+    given-names: Vera
+  - family-names: Alanov
+    given-names: Aibek
+  - family-names: Rakhuba
+    given-names: Maxim
+preferred-citation:
+  type: article
+  title: "LoRA meets Riemannion: Muon Optimizer for Parametrization-independent Low-Rank Adapters"
+  journal: "arXiv preprint arXiv:2507.12142"
+  year: 2025
+  url: "https://arxiv.org/abs/2507.12142v2"
+  authors:
+    - family-names: Bogachev
+      given-names: Vladimir
+    - family-names: Aletov
+      given-names: Vladimir
+    - family-names: Molozhavenko
+      given-names: Alexander
+    - family-names: Bobkov
+      given-names: Denis
+    - family-names: Soboleva
+      given-names: Vera
+    - family-names: Alanov
+      given-names: Aibek
+    - family-names: Rakhuba
+      given-names: Maxim

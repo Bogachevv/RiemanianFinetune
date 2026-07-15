@@ -1,19 +1,26 @@
+"""Inference helpers.
+
+The returned dataframe is written as Apache Parquet by ``run_experiment``.  It
+contains every source dataset column and one additional ``model_pred`` column.
+For the Transformers text-generation pipeline, each value in that column is a
+mapping with a ``generated_text`` field.
+"""
+
 import numpy as np
 import pandas as pd
-
 import torch
-from torch import nn
-import torch.nn.functional as F
-from datasets import DatasetDict, Dataset
-
-from omegaconf import OmegaConf
+from datasets import Dataset
 
 
 def _inference_model(eval_cfg, pl, test_dataset):
     model_preds = []
 
     with torch.inference_mode(), torch.amp.autocast('cuda'):
-        for i, split in enumerate(np.array_split(np.arange(len(test_dataset)), eval_cfg.num_splits)):
+        num_splits = min(eval_cfg.num_splits, len(test_dataset))
+        if num_splits < 1:
+            return []
+
+        for i, split in enumerate(np.array_split(np.arange(len(test_dataset)), num_splits)):
             print(f"Run {i} with split [{split[0]}, {split[-1]}]", flush=True)
 
             model_pred = pl(
@@ -31,13 +38,16 @@ def _inference_model(eval_cfg, pl, test_dataset):
                 torch.cuda.empty_cache()
 
     model_preds_merged = []
-    for ls in model_preds:
-        model_preds_merged += ls
+    for prediction in model_preds:
+        if isinstance(prediction, list):
+            model_preds_merged.extend(prediction)
+        else:
+            model_preds_merged.append(prediction)
 
     return model_preds_merged
 
 
-def _preds_to_df(model_preds, test_dataset: Dataset):
+def _preds_to_df(model_preds, test_dataset: Dataset) -> pd.DataFrame:
     preds_df: pd.DataFrame = test_dataset.to_pandas()
     preds_df.insert(
         loc=len(preds_df.columns),
@@ -48,7 +58,7 @@ def _preds_to_df(model_preds, test_dataset: Dataset):
     return preds_df
 
 
-def make_preds(config, pl, test_dataset: Dataset):
+def make_preds(config, pl, test_dataset: Dataset) -> pd.DataFrame:
     eval_cfg = config.evaluation_config
     
     model_preds = _inference_model(eval_cfg, pl, test_dataset)

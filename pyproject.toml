@@ -1,0 +1,58 @@
+[project]
+name = "riemannion"
+version = "1.0.0"
+description = "LoRA meets Riemannion: Muon Optimizer for Parametrization-independent Low-Rank Adapters"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { file = "LICENSE" }
+authors = [
+    { name = "Vladimir Bogachev" },
+    { name = "Vladimir Aletov" },
+    { name = "Alexander Molozhavenko" },
+    { name = "Denis Bobkov" },
+    { name = "Vera Soboleva" },
+    { name = "Aibek Alanov" },
+    { name = "Maxim Rakhuba" },
+]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+dependencies = [
+    "accelerate",
+    "comet-ml",
+    "datasets>=3.5, <3.6",
+    "numexpr>=2.10",
+    "numpy>=2.1, <2.2",
+    "omegaconf>=2.3, <2.4",
+    "pandas>=2.2,<2.3",
+    "peft>=0.15, <0.16",
+    "pyarrow>=20.0,<21.0",
+    "safetensors>=0.5",
+    "torch>=2.6.0, <2.7",
+    "transformers>=4.51, <4.52",
+    "trl>=0.17, <0.18",
+    "tqdm>=4.67",
+    "wandb>=0.19,<0.20",
+]
+
+[project.scripts]
+riemannion = "src.cli:main"
+
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu124" }
+
+[build-system]
+requires = ["setuptools>=70.0,<71"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]

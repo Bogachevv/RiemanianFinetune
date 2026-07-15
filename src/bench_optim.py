@@ -1,7 +1,4 @@
-import model_loader
-import data_preparation
-import eval
-import finetune
+from . import data_preparation, eval, finetune, model_loader
 import datasets
 import transformers
 import tqdm
@@ -13,9 +10,9 @@ import numexpr
 
 def get_text_len(item, tokenizer) -> dict:
     text = item['text']
-    tokens = tokenizer(item, padding=False, truncation=False)
+    tokens = tokenizer(text, padding=False, truncation=False)
 
-    return {'text_len': len(tokens)}
+    return {'text_len': len(tokens['input_ids'])}
 
 
 def warmup_ds(ds: datasets.Dataset, use_tqdm: bool = True) -> None:

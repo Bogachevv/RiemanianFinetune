@@ -11,7 +11,7 @@ import peft.tuners
 import peft.tuners.lora
 from peft.tuners.lora import LoraLayer
 
-from RiemannianLoRA import FixedRank
+from ..optimizers.RiemannianLoRA import FixedRank
 
 import comet_ml
 import re
@@ -26,7 +26,7 @@ class LoRACometLogger(CometCallback):
     
         target_modules = config.adapter_config.target_modules
         self.module_re = re.compile('|'.join(re.escape(e) for e in target_modules))
-        self.layer_re = re.compile('\.\d+')
+        self.layer_re = re.compile(r'\.\d+')
         self.factor_re = re.compile('lora_[A,B]')
 
     def _parse_layer_name(self, name: str) -> tuple[int, str, str]:
@@ -79,7 +79,7 @@ class RiemannianLoRACometLogger(CometCallback):
     
         target_modules = config.adapter_config.target_modules
         self.module_re = re.compile('|'.join(re.escape(e) for e in target_modules))
-        self.layer_re = re.compile('\.\d+')
+        self.layer_re = re.compile(r'\.\d+')
         self.consistency_check = consistency_check
         self.manifolds = {}
 
