@@ -1,10 +1,12 @@
 """Inference helpers.
 
 The returned dataframe is written as Apache Parquet by ``run_experiment``.  It
-contains every source dataset column and one additional ``model_pred`` column.
-For the Transformers text-generation pipeline, each value in that column is a
-mapping with a ``generated_text`` field.
+contains every source dataset column and one additional string ``model_pred``
+column.  The column contains the ``generated_text`` value returned by the
+Transformers text-generation pipeline.
 """
+
+from collections.abc import Mapping
 
 import numpy as np
 import pandas as pd
@@ -49,10 +51,19 @@ def _inference_model(eval_cfg, pl, test_dataset):
 
 def _preds_to_df(model_preds, test_dataset: Dataset) -> pd.DataFrame:
     preds_df: pd.DataFrame = test_dataset.to_pandas()
+    generated_texts = []
+    for index, prediction in enumerate(model_preds):
+        if not isinstance(prediction, Mapping) or 'generated_text' not in prediction:
+            raise ValueError(
+                'Expected each model prediction to be a mapping containing '
+                f"'generated_text'; got {prediction!r} at index {index}"
+            )
+        generated_texts.append(prediction['generated_text'])
+
     preds_df.insert(
         loc=len(preds_df.columns),
         column='model_pred',
-        value=model_preds
+        value=generated_texts
     )
 
     return preds_df

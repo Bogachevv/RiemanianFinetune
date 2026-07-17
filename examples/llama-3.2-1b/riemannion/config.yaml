@@ -40,6 +40,10 @@ adapter_config:
     lora_dropout: 0.05
     target_modules: ${adapter_config.target_modules}
     init_strategy: riemannian
+    split2zero: true
+    B_gain_npwr: 0.0
+    B_gain_rpwr: -0.5
+    B_gain_mult: -1e-05
     freeze: null
     init_seed: 23654
     save_initialization_pth: ${base_dir}/initialization
