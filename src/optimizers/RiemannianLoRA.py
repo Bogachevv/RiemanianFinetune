@@ -270,7 +270,7 @@ class Riemannion(Optimizer):
         # RMS(scale * UV^T) = const ** 2
 
         unifying_constant = 0.2  # allows using a common lr for muon and adam
-        adjusted_ratio = unifying_constant * math.sqrt(m_shape * n_shape / r_shape)
+        adjusted_ratio = unifying_constant * math.sqrt(max(m_shape, n_shape))
         adjusted_lr = lr * adjusted_ratio
         return adjusted_lr
 
